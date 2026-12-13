@@ -179,7 +179,7 @@ label.check{display:flex;gap:9px;align-items:center}
 .daycol{position:relative;height:1248px;border-left:1px solid color-mix(in srgb,var(--ink) 14%,transparent);background:repeating-linear-gradient(transparent 0 51px,color-mix(in srgb,var(--ink) 13%,transparent) 51px 52px);cursor:copy}
 .block{position:absolute;border-radius:9px;padding:2px 6px 8px;overflow:hidden;background:var(--c);color:#2F1F37;border:1.5px solid var(--card);display:flex;flex-direction:column;font-size:.8em;line-height:1.25;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:2}
 .block.done{opacity:.6;text-decoration:line-through}.block.dragging{z-index:5;box-shadow:0 8px 22px #2006;opacity:.9}.evchip.dragging{opacity:.5}
-.grip{position:absolute;left:0;right:0;bottom:0;height:12px;cursor:ns-resize;touch-action:none}.grip::after{content:"";position:absolute;left:calc(50% - 14px);width:28px;height:4px;border-radius:4px;bottom:3px;background:currentColor;opacity:.55}
+.grip{position:absolute;left:0;right:0;bottom:0;height:16px;cursor:ns-resize;touch-action:none;display:none}.block.sel .grip{display:block}.block.sel{box-shadow:0 0 0 2px var(--ink),0 4px 12px #0003;z-index:3}.grip::after{content:"";position:absolute;left:calc(50% - 14px);width:28px;height:4px;border-radius:4px;bottom:3px;background:currentColor;opacity:.55}
 .buffer{position:absolute;font-size:.66em;overflow:hidden;padding:0 5px;pointer-events:none;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--ink) 13%,transparent) 0 4px,transparent 4px 9px)}
 .nowline{position:absolute;left:0;right:0;height:2px;background:#D92D6B;z-index:3;pointer-events:none}
 .year{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px}
@@ -1230,8 +1230,8 @@ const Cal={tripFilter:null,catFilter:null,area:'calendario',view:'mes',date:null
     const pos=`left:${it.col/it.cols*100}%;width:${100/it.cols}%`;
     if(before)col.append(h('div',{class:'buffer',style:`${pos};top:${Math.max(0,it.s-before)/60*PX}px;height:${(it.s-Math.max(0,it.s-before))/60*PX}px`},r.prep&&!r.travelBefore?'preparo':'deslocamento e preparo'));
     if(after)col.append(h('div',{class:'buffer',style:`${pos};top:${it.e/60*PX}px;height:${Math.min(after,1440-it.e)/60*PX}px`},'deslocamento'));
-    const grip=h('span',{class:'grip','aria-label':'Mudar duração'});
-    const el=h('div',{class:'block'+(isTask?' task':'')+(isTask&&r.done?' done':''),role:'button',tabindex:0,style:`${pos};top:${top}px;height:${height}px;--c:${catColor(r.category)}`,onclick:()=>{if(!el.dataset.dragged)isTask?recordForm('tasks',r):eventForm(r)},onkeydown:e=>{if(e.key==='Enter')el.click()}},h('strong',{},(isTask?'✓ ':'')+r.title),h('small',{},fmtTime(hhmm(it.s))+' às '+fmtTime(hhmm(it.e%1440))),grip);
+    const grip=h('span',{class:'grip','aria-label':'Mudar duração'}),selKey=(r.id||'')+'|'+k+'|'+it.s;
+    const el=h('div',{class:'block'+(isTask?' task':'')+(isTask&&r.done?' done':'')+(Cal.selEv===selKey?' sel':''),role:'button',tabindex:0,style:`${pos};top:${top}px;height:${height}px;--c:${catColor(r.category)}`,onclick:()=>{if(el.dataset.dragged)return;if(el.classList.contains('sel'))return isTask?recordForm('tasks',r):eventForm(r);document.querySelectorAll('.block.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');Cal.selEv=selKey},onkeydown:e=>{if(e.key==='Enter')el.click()}},h('strong',{},(isTask?'✓ ':'')+r.title),h('small',{},fmtTime(hhmm(it.s))+' às '+fmtTime(hhmm(it.e%1440))),grip);
     const dur=it.e-it.s,snap=m=>Math.round(m/15)*15;let target,newStart;
     dragger(el,{move:(ev,dx,dy)=>{target=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-col]')||target;newStart=Math.min(1440-dur,Math.max(0,snap(it.s+dy/PX*60)));el.style.top=newStart/60*PX+'px';if(target&&el.parentElement!==target){target.append(el)}},
      drop:()=>{if(newStart==null)return;const to=target?.dataset.col||k,s=hhmm(newStart),e=hhmm(Math.min(1439,newStart+dur));if(to===k&&newStart===it.s)return;if(isTask)Store.put('tasks',r.id,{...r,due:to,start:s,duration:dur});else moveOccurrence(r,to,s,e)}});
@@ -1249,10 +1249,10 @@ const Cal={tripFilter:null,catFilter:null,area:'calendario',view:'mes',date:null
    h('div',{class:'thead'},h('span'),days.map(k=>h('button',{type:'button',class:k===today()?'today':'',onclick:()=>this.open(k,'dia')},niceDay(k,{weekday:'short',day:'numeric'}).replace('.','')))),
    h('div',{class:'thead alld'},h('small',{},'sem hora'),allday),scroller));
  },
- semana(){const a=this.weekStart(this.d());return h('div',{class:'col'},this.timegrid(Array.from({length:7},(_,i)=>addDays(a,i))),h('p',{class:'muted'},'Toque em um espaço vazio para criar. Arraste para mover (no toque, segure antes). Puxe a barrinha de baixo para mudar a duração.'))},
+ semana(){const a=this.weekStart(this.d());return h('div',{class:'col'},this.timegrid(Array.from({length:7},(_,i)=>addDays(a,i))),h('p',{class:'muted'},'Toque em um espaço vazio para criar. Arraste para mover (no toque, segure antes). Toque num compromisso para mostrar a barrinha de baixo e puxe para mudar a duração; toque de novo para abrir.'))},
  dia(){
   const k=this.d();
-  return h('div',{class:'col'},h('div',{class:'row'},btn('+ Bloco de tarefa',()=>recordForm('tasks',{due:k,start:'09:00',duration:60}),'ghost small'),btn('Encontrar horários livres',()=>this.free(k),'ghost small')),this.timegrid([k]),h('p',{class:'muted'},'Toque em um espaço vazio para criar. Arraste para mover (no toque, segure antes). Puxe a barrinha de baixo para mudar a duração.'));
+  return h('div',{class:'col'},h('div',{class:'row'},btn('+ Bloco de tarefa',()=>recordForm('tasks',{due:k,start:'09:00',duration:60}),'ghost small'),btn('Encontrar horários livres',()=>this.free(k),'ghost small')),this.timegrid([k]),h('p',{class:'muted'},'Toque em um espaço vazio para criar. Arraste para mover (no toque, segure antes). Toque num compromisso para mostrar a barrinha de baixo e puxe para mudar a duração; toque de novo para abrir.'));
  },
  free(k){
   const slots=freeSlots(k);
@@ -3729,6 +3729,8 @@ async function start(){
  addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('modal'))closeModal()});
 }
 start();
+
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.block')){document.querySelectorAll('.block.sel').forEach(x=>x.classList.remove('sel'));if(typeof Cal!=='undefined')Cal.selEv=null}});
 </script>
 
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
