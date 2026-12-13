@@ -535,6 +535,10 @@ label.check{display:flex;gap:9px;align-items:center}
 .cl-star input[type=checkbox]::after{content:'☆'}.cl-star input[type=checkbox]:checked::after{content:'★'}
 .cl-flower input[type=checkbox]::after{content:'❀'}.cl-flower input[type=checkbox]:checked::after{content:'✿'}
 .cl.nostrike textarea.done{text-decoration:none!important;opacity:.55}
+
+/* campos de data e hora nunca passam da caixa (Safari do iPad) */
+input[type=date],input[type=time],input[type=datetime-local],input[type=month]{box-sizing:border-box;width:100%;max-width:100%;min-width:0;-webkit-appearance:none;appearance:none;display:block;text-align:center}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:center;min-height:1.2em}
 </style>
 <div id="app"></div>
 <div id="boot" role="status"><div class="logo">STUDIO1</div><div class="orbit" aria-hidden="true"></div><p class="muted" id="bootnote">Carregando seu espaço…</p></div>
