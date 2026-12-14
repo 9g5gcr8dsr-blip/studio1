@@ -539,6 +539,15 @@ label.check{display:flex;gap:9px;align-items:center}
 /* campos de data e hora nunca passam da caixa (Safari do iPad) */
 input[type=date],input[type=time],input[type=datetime-local],input[type=month]{box-sizing:border-box;width:100%;max-width:100%;min-width:0;-webkit-appearance:none;appearance:none;display:block;text-align:center}
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:center;min-height:1.2em}
+
+/* compromissos curtos: o texto muda de arranjo conforme a altura */
+.block.b-xs{flex-direction:row;align-items:center;gap:5px;padding:0 6px;line-height:1.05;font-size:.74em}
+.block.b-xs strong,.block.b-xs small{white-space:nowrap}
+.block.b-xs strong{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.block.b-xs small{flex:none;opacity:.8}
+.block.b-s{padding:1px 6px 2px;line-height:1.1;font-size:.74em}
+.block.b-s strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.block.b-s small{white-space:nowrap;opacity:.8}
 </style>
 <div id="app"></div>
 <div id="boot" role="status"><div class="logo">STUDIO1</div><div class="orbit" aria-hidden="true"></div><p class="muted" id="bootnote">Carregando seu espaço…</p></div>
@@ -1235,7 +1244,8 @@ const Cal={tripFilter:null,catFilter:null,area:'calendario',view:'mes',date:null
     if(before)col.append(h('div',{class:'buffer',style:`${pos};top:${Math.max(0,it.s-before)/60*PX}px;height:${(it.s-Math.max(0,it.s-before))/60*PX}px`},r.prep&&!r.travelBefore?'preparo':'deslocamento e preparo'));
     if(after)col.append(h('div',{class:'buffer',style:`${pos};top:${it.e/60*PX}px;height:${Math.min(after,1440-it.e)/60*PX}px`},'deslocamento'));
     const grip=h('span',{class:'grip','aria-label':'Mudar duração'}),selKey=(r.id||'')+'|'+k+'|'+it.s;
-    const el=h('div',{class:'block'+(isTask?' task':'')+(isTask&&r.done?' done':'')+(Cal.selEv===selKey?' sel':''),role:'button',tabindex:0,style:`${pos};top:${top}px;height:${height}px;--c:${catColor(r.category)}`,onclick:()=>{if(el.dataset.dragged)return;if(el.classList.contains('sel'))return isTask?recordForm('tasks',r):eventForm(r);document.querySelectorAll('.block.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');Cal.selEv=selKey},onkeydown:e=>{if(e.key==='Enter')el.click()}},h('strong',{},(isTask?'✓ ':'')+r.title),h('small',{},fmtTime(hhmm(it.s))+' às '+fmtTime(hhmm(it.e%1440))),grip);
+    const el=h('div',{class:'block'+(isTask?' task':'')+(isTask&&r.done?' done':'')+(Cal.selEv===selKey?' sel':''),role:'button',tabindex:0,style:`${pos};top:${top}px;height:${height}px;--c:${catColor(r.category)}`,onclick:()=>{if(el.dataset.dragged)return;if(el.classList.contains('sel'))return isTask?recordForm('tasks',r):eventForm(r);document.querySelectorAll('.block.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');Cal.selEv=selKey},onkeydown:e=>{if(e.key==='Enter')el.click()}},h('strong',{},(isTask?'✓ ':'')+r.title),h('small',{},fmtTime(hhmm(it.s))+(height<34?'–':' às ')+fmtTime(hhmm(it.e%1440))),grip);
+    el.classList.add(height<34?'b-xs':height<50?'b-s':'b-m');
     const dur=it.e-it.s,snap=m=>Math.round(m/15)*15;let target,newStart;
     dragger(el,{move:(ev,dx,dy)=>{target=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-col]')||target;newStart=Math.min(1440-dur,Math.max(0,snap(it.s+dy/PX*60)));el.style.top=newStart/60*PX+'px';if(target&&el.parentElement!==target){target.append(el)}},
      drop:()=>{if(newStart==null)return;const to=target?.dataset.col||k,s=hhmm(newStart),e=hhmm(Math.min(1439,newStart+dur));if(to===k&&newStart===it.s)return;if(isTask)Store.put('tasks',r.id,{...r,due:to,start:s,duration:dur});else moveOccurrence(r,to,s,e)}});
@@ -1248,7 +1258,7 @@ const Cal={tripFilter:null,catFilter:null,area:'calendario',view:'mes',date:null
    return col;
   });
   const scroller=h('div',{class:'tscroll',onscroll:e=>this.scrollTop=e.target.scrollTop},h('div',{class:'tgrid'},h('div',{class:'hours'},Array.from({length:24},(_,i)=>h('span',{},fmtTime(pad(i)+':00')))),columns));
-  requestAnimationFrame(()=>{scroller.scrollTop=this.scrollTop??7*PX-8});
+  requestAnimationFrame(()=>{scroller.scrollTop=this.scrollTop??7*PX-8;fitEvBlocks(scroller)});
   return h('div',{class:'timewrap'+(days.length>1?' week':'')},h('div',{class:'tinner',style:'--n:'+days.length},
    h('div',{class:'thead'},h('span'),days.map(k=>h('button',{type:'button',class:k===today()?'today':'',onclick:()=>this.open(k,'dia')},niceDay(k,{weekday:'short',day:'numeric'}).replace('.','')))),
    h('div',{class:'thead alld'},h('small',{},'sem hora'),allday),scroller));
@@ -1336,6 +1346,15 @@ function checkAlerts(){
  const fresh=list.filter(x=>x.alert&&!x.read&&!announced.has(x.key));fresh.forEach(x=>announced.add(x.key));
  if(fresh.length&&!document.getElementById('lock'))toast('🔔 '+fresh[0].title+'. '+fresh[0].sub);
 }
+
+/* ajusta sozinho o tamanho da letra dos compromissos curtos para título e hora sempre caberem */
+function fitEvBlocks(root=document){
+ root.querySelectorAll('.block').forEach(el=>{
+  el.style.fontSize='';let fs=parseFloat(getComputedStyle(el).fontSize);
+  while((el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)&&fs>7){fs-=.5;el.style.fontSize=fs+'px'}
+ });
+}
+let fitT=0;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(()=>fitEvBlocks(),150)});
 
 const DEFAULT_LAYOUT=[['clock','s'],['tasks','l'],['quick','s'],['calendar','s'],['agenda','s'],['countdown','s'],['intention','s'],['habits','s'],['upcoming','s'],['week','l'],['gratitude','s'],['quote','s'],['gratmonth','s'],['notes','xl']].map(([type,size])=>({id:type,type,size,...(type==='intention'?{bg:'#E3F5EE'}:type==='quote'?{frame:'listras'}:type==='countdown'?{bg:'#EDE6FA'}:type==='quick'?{frame:'poa'}:{})}));
 let editing=false;
