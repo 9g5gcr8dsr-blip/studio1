@@ -548,6 +548,20 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .block.b-s{padding:1px 6px 2px;line-height:1.1;font-size:.74em}
 .block.b-s strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .block.b-s small{white-space:nowrap;opacity:.8}
+
+.block.b-xs.b-stack{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:0 6px;line-height:1;font-size:.68em}
+.block.b-xs.b-stack strong,.block.b-xs.b-stack small{max-width:100%}
+
+/* compromisso curto selecionado: abre para mostrar o título inteiro e a hora */
+.block.sel.b-xs,.block.sel.b-s{flex-direction:column;align-items:flex-start;justify-content:flex-start;height:auto!important;min-height:30px;font-size:.8em!important;line-height:1.2;padding:3px 6px 14px;gap:0;z-index:6}
+.block.sel.b-xs strong,.block.sel.b-s strong{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+.block.sel.b-xs small,.block.sel.b-s small{white-space:nowrap}
+
+/* distância em px ao arrastar caixas */
+.cv-gap{position:absolute;transform:translate(-50%,-50%);z-index:50;background:#C8517A;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;pointer-events:none;white-space:nowrap;box-shadow:0 1px 4px #0003}
+.man-card input.man-title,.man-card textarea,.man-chakra input{width:100%;font:inherit;padding:8px 10px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--ink) 20%,transparent);background:var(--card);color:var(--ink);box-sizing:border-box}
+.man-chakra{display:flex;flex-direction:column;gap:3px}.man-card .panels{display:block}
+.hero .cover.slim.tall{height:clamp(170px,30vw,300px)}.cover.tall>img{object-position:center}
 </style>
 <div id="app"></div>
 <div id="boot" role="status"><div class="logo">STUDIO1</div><div class="orbit" aria-hidden="true"></div><p class="muted" id="bootnote">Carregando seu espaço…</p></div>
@@ -1244,7 +1258,7 @@ const Cal={tripFilter:null,catFilter:null,area:'calendario',view:'mes',date:null
     if(before)col.append(h('div',{class:'buffer',style:`${pos};top:${Math.max(0,it.s-before)/60*PX}px;height:${(it.s-Math.max(0,it.s-before))/60*PX}px`},r.prep&&!r.travelBefore?'preparo':'deslocamento e preparo'));
     if(after)col.append(h('div',{class:'buffer',style:`${pos};top:${it.e/60*PX}px;height:${Math.min(after,1440-it.e)/60*PX}px`},'deslocamento'));
     const grip=h('span',{class:'grip','aria-label':'Mudar duração'}),selKey=(r.id||'')+'|'+k+'|'+it.s;
-    const el=h('div',{class:'block'+(isTask?' task':'')+(isTask&&r.done?' done':'')+(Cal.selEv===selKey?' sel':''),role:'button',tabindex:0,style:`${pos};top:${top}px;height:${height}px;--c:${catColor(r.category)}`,onclick:()=>{if(el.dataset.dragged)return;if(el.classList.contains('sel'))return isTask?recordForm('tasks',r):eventForm(r);document.querySelectorAll('.block.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');Cal.selEv=selKey},onkeydown:e=>{if(e.key==='Enter')el.click()}},h('strong',{},(isTask?'✓ ':'')+r.title),h('small',{},fmtTime(hhmm(it.s))+(height<34?'–':' às ')+fmtTime(hhmm(it.e%1440))),grip);
+    const el=h('div',{class:'block'+(isTask?' task':'')+(isTask&&r.done?' done':'')+(Cal.selEv===selKey?' sel':''),role:'button',tabindex:0,style:`${pos};top:${top}px;height:${height}px;--c:${catColor(r.category)}`,onclick:()=>{if(el.dataset.dragged)return;if(el.classList.contains('sel'))return isTask?recordForm('tasks',r):eventForm(r);document.querySelectorAll('.block.sel').forEach(x=>x.classList.remove('sel'));fitEvBlocks(el.parentNode);el.classList.add('sel');Cal.selEv=selKey;fitEvBlocks(el.parentNode)},onkeydown:e=>{if(e.key==='Enter')el.click()}},h('strong',{},(isTask?'✓ ':'')+r.title),h('small',{},fmtTime(hhmm(it.s))+(height<34?'–':' às ')+fmtTime(hhmm(it.e%1440))),grip);
     el.classList.add(height<34?'b-xs':height<50?'b-s':'b-m');
     const dur=it.e-it.s,snap=m=>Math.round(m/15)*15;let target,newStart;
     dragger(el,{move:(ev,dx,dy)=>{target=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-col]')||target;newStart=Math.min(1440-dur,Math.max(0,snap(it.s+dy/PX*60)));el.style.top=newStart/60*PX+'px';if(target&&el.parentElement!==target){target.append(el)}},
@@ -1258,7 +1272,7 @@ const Cal={tripFilter:null,catFilter:null,area:'calendario',view:'mes',date:null
    return col;
   });
   const scroller=h('div',{class:'tscroll',onscroll:e=>this.scrollTop=e.target.scrollTop},h('div',{class:'tgrid'},h('div',{class:'hours'},Array.from({length:24},(_,i)=>h('span',{},fmtTime(pad(i)+':00')))),columns));
-  requestAnimationFrame(()=>{scroller.scrollTop=this.scrollTop??7*PX-8;fitEvBlocks(scroller)});
+  requestAnimationFrame(()=>{scroller.scrollTop=this.scrollTop??7*PX-8;fitEvBlocks(scroller);document.fonts?.ready.then(()=>fitEvBlocks(scroller))});
   return h('div',{class:'timewrap'+(days.length>1?' week':'')},h('div',{class:'tinner',style:'--n:'+days.length},
    h('div',{class:'thead'},h('span'),days.map(k=>h('button',{type:'button',class:k===today()?'today':'',onclick:()=>this.open(k,'dia')},niceDay(k,{weekday:'short',day:'numeric'}).replace('.','')))),
    h('div',{class:'thead alld'},h('small',{},'sem hora'),allday),scroller));
@@ -1350,8 +1364,14 @@ function checkAlerts(){
 /* ajusta sozinho o tamanho da letra dos compromissos curtos para título e hora sempre caberem */
 function fitEvBlocks(root=document){
  root.querySelectorAll('.block').forEach(el=>{
-  el.style.fontSize='';let fs=parseFloat(getComputedStyle(el).fontSize);
-  while((el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)&&fs>7){fs-=.5;el.style.fontSize=fs+'px'}
+  el.classList.remove('b-stack');el.style.fontSize='';if(el.classList.contains('sel'))return;
+  const st=el.querySelector('strong'),bad=()=>el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1||st.scrollWidth>st.clientWidth;
+  let fs=parseFloat(getComputedStyle(el).fontSize);
+  const shrink=min=>{while(bad()&&fs>min){fs-=.5;el.style.fontSize=fs+'px'}return !bad()};
+  const xs=el.classList.contains('b-xs');
+  if(shrink(xs?9:7))return;
+  /* não coube em uma linha: empilha título e hora, um embaixo do outro, sem sobrepor */
+  if(xs){el.classList.add('b-stack');el.style.fontSize='';fs=parseFloat(getComputedStyle(el).fontSize);shrink(6.5)}
  });
 }
 let fitT=0;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(()=>fitEvBlocks(),150)});
@@ -1867,11 +1887,26 @@ const personalSummary=()=>{
    panel('Gratidão de hoje',gratList(k).length?listOr(gratList(k).map(t=>h('li',{class:'item'},t)),''):h('p',{class:'muted'},'Nada registrado hoje.'),go('grat','Diário de gratidão')),
    panel('Humor nos últimos 7 dias',moods.length?barChart(group(moods,r=>r.title)):h('p',{class:'muted'},'Sem registros nesta semana.'),go('mood','Bem-estar emocional')),
    panel('Desejos e conquistas',h('p',{},wishes.length+' desejos, '+wishes.filter(x=>x.done).length+' realizados · '+wins.length+' conquistas'),go('wish','Ver tudo')),
-   panel('Mapa de visualização',h('p',{},boards.length?boards.length+(boards.length===1?' painel':' painéis'):'Nenhum painel ainda.'),go('map','Abrir mapa')))];
+   panel('Manifestação',h('p',{},manifests().length?manifests().length+(manifests().length===1?' manifestação':' manifestações'):'Nada ainda. Escreva o que quer manifestar.'),go('map','Abrir manifestação')))];
 };
+/* Manifestação: o que quero manifestar, como me sinto e uma afirmação por chacra */
+const CHAKRAS=[['🔴','1º — Raiz','Eu sou'],['🟠','2º — Sacral','Eu sinto'],['🟡','3º — Plexo solar','Eu posso'],['💚','4º — Cardíaco','Eu amo'],['🔵','5º — Laríngeo','Eu falo'],['🩵','6º — Terceiro olho','Eu vejo'],['💜','7º — Coronário','Eu compreendo']];
+const manifests=()=>recs('manifest').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+const manOpen=new Set();
+function manifestCard(r){
+ const save=(k,v)=>{App.mute=true;Store.put('records',r.id,{...Store.get('records',r.id),[k]:v});setTimeout(()=>{App.mute=false},0)},aff=r.aff||{};
+ const det=h('details',{class:'more man-chakras',...(manOpen.has(r.id)?{open:true}:{}),ontoggle:e=>{e.target.open?manOpen.add(r.id):manOpen.delete(r.id)}},h('summary',{},'🌈 Afirmações dos 7 chakras'),
+  h('div',{class:'col'},CHAKRAS.map(([e,n,w],i)=>h('label',{class:'man-chakra'},h('span',{class:'muted'},e+' '+n+' · '+w),h('input',{class:'man-aff',value:aff[i]||'','data-chakra':i,placeholder:w+'…','aria-label':n+': '+w,onchange:ev=>save('aff',{...(Store.get('records',r.id).aff||{}),[i]:ev.target.value})})))));
+ return h('section',{class:'panel man-card','data-man':r.id},
+  h('div',{class:'row'},h('input',{class:'grow man-title',value:r.title||'',placeholder:'O que quero manifestar',style:'font-weight:700;font-size:1.1em','aria-label':'O que quero manifestar',onchange:e=>save('title',e.target.value)}),btn('Excluir',()=>confirmBox('Excluir manifestação','Ela vai para a lixeira.','Excluir',()=>trash('records',r)),'ghost small')),
+  h('label',{class:'col'},h('span',{class:'muted'},'Como me sinto por ter isso (grata, feliz…)'),h('textarea',{class:'man-feel',rows:2,placeholder:'Eu me sinto grata, feliz, em paz…',onchange:e=>save('feel',e.target.value)},r.feel||'')),det)}
+function manifestView(){
+ const list=manifests();
+ return [h('div',{class:'row'},h('h2',{class:'grow'},'Manifestação'),btn('+ Nova manifestação',()=>{const id=uid();Store.put('records',id,{type:'manifest',title:'',feel:'',aff:{},createdAt:Date.now()})},'small')),
+  list.length?h('div',{class:'panels'},list.map(manifestCard)):h('p',{class:'muted'},'Toque em “+ Nova manifestação” e escreva o que você quer manifestar. Imagens e frases soltas vão na área livre logo abaixo.')]}
 Pages.personal=()=>moduleView('personal','Desenvolvimento pessoal','Seu espaço de intenções, memórias e crescimento.',[
  ['sum','Resumo',personalSummary],
- ['map','Mapa de visualização',()=>Boards.view()],
+ ['map','Manifestação',manifestView],
  ['goals','Objetivos',()=>collection('goal',{group:'horizon',view:'quadro'})],
  ['habits','Hábitos e desafios',()=>[habitGrid(),h('div',{class:'row'},h('h2',{class:'grow'},'Desafios'),[7,21,30].map(n=>btn('+ '+n+' dias',()=>challengeForm({days:n,from:today()}),'ghost small')),btn('+ Personalizado',()=>challengeForm({from:today(),days:14}),'small')),h('div',{class:'col'},recs('challenge').map(challengeCard))]],
  ['routines','Rotinas',()=>[h('div',{class:'row'},['Matinal','Noturna','Personalizada'].map(p=>btn('+ Rotina '+p.toLowerCase(),()=>recForm('routine',{period:p,title:p==='Personalizada'?'':'Rotina '+p.toLowerCase()}),'ghost small'))),h('div',{class:'panels'},recs('routine').map(routineCard))]],
@@ -1949,7 +1984,7 @@ const openProject=p=>{openProjectId=p.id;goTab('work','projects')};
 function projectPage(p){
  const spent=sum(p.costs||[],x=>x.Valor),pct=projectProgress(p),tasks=Store.live('tasks').filter(t=>t.projectId===p.id);
  return [h('div',{class:'row'},btn('‹ Projetos',()=>{openProjectId='';App.render()},'ghost small'),h('span',{class:'grow'}),btn('Salvar como modelo',()=>saveModel(p),'ghost small'),btn('Editar projeto',()=>recForm('project',p),'small')),
-  h('header',{class:'hero'},safeSrc(p.image)?h('div',{class:'cover slim'},h('img',{src:safeSrc(p.image),alt:'Capa do projeto'})):null,h('div',{class:'hello'},h('div',{class:'grow'},h('h1',{},p.title),h('p',{class:'muted'},[p.category,p.status,p.from&&'início '+niceDay(p.from),p.date&&'prazo '+niceDay(p.date)].filter(Boolean).join(', ')),p.goal?h('p',{},h('strong',{},'Objetivo: '),p.goal):null,p.text?h('p',{style:'white-space:pre-wrap'},p.text):null,p.people?h('p',{class:'muted'},'Equipe: '+p.people):null,progressBar(pct,'Progresso: '+Math.round(pct)+'%')))),
+  h('header',{class:'hero'},safeSrc(p.image)?h('div',{class:'cover slim tall'},h('img',{src:safeSrc(p.image),alt:'Capa do projeto'})):null,h('div',{class:'hello'},h('div',{class:'grow'},h('h1',{},p.title),h('p',{class:'muted'},[p.category,p.status,p.from&&'início '+niceDay(p.from),p.date&&'prazo '+niceDay(p.date)].filter(Boolean).join(', ')),p.goal?h('p',{},h('strong',{},'Objetivo: '),p.goal):null,p.text?h('p',{style:'white-space:pre-wrap'},p.text):null,p.people?h('p',{class:'muted'},'Equipe: '+p.people):null,progressBar(pct,'Progresso: '+Math.round(pct)+'%')))),
   h('div',{class:'panels'},panel('Etapas',listOr((p.stages||[]).map(s=>h('li',{class:'item'+(s.Feita?' done':'')},h('input',{type:'checkbox',checked:!!s.Feita,'aria-label':s.Etapa||'Etapa',onchange:e=>Store.put('records',p.id,{...p,stages:p.stages.map(x=>x===s?{...x,Feita:e.target.checked}:x)})}),h('span',{class:'t'},h('span',{},s.Etapa||'Etapa')))),'Adicione etapas em Editar projeto.')),
    panel('Tarefas do projeto',listOr(tasks.map(taskRow),'Nenhuma tarefa.'),btn('+ Tarefa',()=>recordForm('tasks',{projectId:p.id,category:'Projetos'}),'ghost small')),
    panel('Orçamento',h('div',{class:'stats'},stat(money(p.budget),'previsto'),stat(money(spent),'gasto'),stat(money((Number(p.budget)||0)-spent),'disponível')),listOr((p.costs||[]).map(c=>h('li',{class:'item'},h('span',{class:'t'},c.Gasto||''),h('b',{},money(c.Valor)))),'Sem gastos registrados.')),
@@ -2108,7 +2143,7 @@ function subjectPage(s){
 function coursePage(c){
  const subs=recs('subject',s=>s.course===c.id),ids=new Set(subs.map(s=>s.id)),mine=r=>ids.has(r.subject);
  return [h('div',{class:'row'},btn('‹ Cursos',()=>{openCourseId='';openSubjectId='';App.render()},'ghost small'),h('h2',{class:'grow'},c.title),btn('Editar curso',()=>recForm('course',c),'small')),
-  safeSrc(c.image)?h('div',{class:'hero'},h('div',{class:'cover slim'},h('img',{src:safeSrc(c.image),alt:'Capa do curso'}))):null,
+  safeSrc(c.image)?h('div',{class:'hero'},h('div',{class:'cover slim tall'},h('img',{src:safeSrc(c.image),alt:'Capa do curso'}))):null,
   h('p',{class:'muted'},[c.school,c.teacher,c.category,c.from&&'início '+niceDay(c.from,{day:'2-digit',month:'short',year:'numeric'}),c.to&&'término '+niceDay(c.to,{day:'2-digit',month:'short',year:'numeric'})].filter(Boolean).join(', ')),
   c.text?h('p',{style:'white-space:pre-wrap'},c.text):null,progressBar(Number(c.progress)||0,'Conclusão: '+(Number(c.progress)||0)+'%'),
   (c.files||[]).length?panel('Arquivos do curso',listOr(c.files.map(f=>h('li',{class:'item'},/^\/_blob\/[\w-]+$/.test(f.url)?h('a',{class:'t link',href:f.url,target:'_blank',rel:'noopener'},f.name):h('span',{class:'t'},f.name))),'')):null,
@@ -2190,7 +2225,7 @@ const tripLists=id=>h('div',{class:'panels'},['ttask','tbuy','tbag'].map(t=>trip
 function tripPage(r){
  const src=safeSrc(r.image),prog=tripProgress(r.id);Cal.tripFilter=r.id;
  return [h('div',{class:'row'},btn('‹ Viagens',()=>{openTripId='';App.render()},'ghost small'),h('h2',{class:'grow'},'✈ '+r.title),btn('Editar viagem',()=>recForm('trip',r),'small'),btn('Excluir',()=>deleteTrip(r),'ghost small')),
-  src?h('div',{class:'hero'},h('div',{class:'cover slim'},h('img',{src,alt:'Capa da viagem'}))):null,
+  src?h('div',{class:'hero'},h('div',{class:'cover slim tall'},h('img',{src,alt:'Capa da viagem'}))):null,
   h('p',{class:'muted'},[r.dest,tripDates(r),tripState(r)].filter(Boolean).join(', ')),r.text?h('p',{style:'white-space:pre-wrap'},r.text):null,
   r.notes?panel('Observações gerais',h('p',{style:'white-space:pre-wrap'},r.notes)):null,prog!==null?progressBar(prog,'Preparação: '+prog+'%'):null,
   panel('Calendário desta viagem',h('p',{class:'muted'},'Mostra só os compromissos ligados a esta viagem. Ao criar um compromisso aqui, ele já fica ligado a ela e aparece também no calendário principal.'),Cal.calendar()),
@@ -2451,13 +2486,27 @@ function blockOptions(pid,b){
   b.type==='table'?[h('label',{class:'check'},h('input',{type:'checkbox',checked:!!b.header,onchange:e=>done(a=>{seek(a,b.id).b.header=e.target.checked})}),'Primeira linha é cabeçalho'),h('label',{class:'check'},h('input',{type:'checkbox',checked:!!b.totals,onchange:e=>done(a=>{seek(a,b.id).b.totals=e.target.checked})}),'Mostrar a soma das colunas com números')]:null,
   b.type==='calembed'?[field('Visualização',select(b.view||'mes',[['mes','Mês'],['semana','Semana'],['dia','Dia'],['agenda','Agenda']],e=>done(a=>{seek(a,b.id).b.view=e.target.value}))),h('strong',{},'Calendários exibidos'),calendars().map(c=>h('label',{class:'check'},h('input',{type:'checkbox',checked:!b.cals?.length||b.cals.includes(c.id),onchange:e=>done(a=>{const x=seek(a,b.id).b,cur=x.cals?.length?x.cals:calendars().map(k=>k.id);x.cals=e.target.checked?[...new Set([...cur,c.id])]:cur.filter(k=>k!==c.id);if(x.cals.length===calendars().length)x.cals=[]})}),c.name))]:null,
   b.type==='widget'?field('Título do widget',h('input',{value:b.cfg?.title||'',placeholder:W[b.w]?.name||'',onchange:e=>done(a=>{const x=seek(a,b.id).b;x.cfg={...x.cfg,title:e.target.value}})})):null,
+  typeof cvExact==='function'?cvExact(pid,b):null,
   b.type==='check'?checklistOptions(b,done):null,
   convertible.includes(b.type)?field('Transformar em',select(b.type,BLOCKS.filter(x=>convertible.includes(x[0])).map(x=>[x[0],x[1]]),e=>turn(e.target.value))):null,
   b.type!=='divider'&&b.type!=='image'?swatches('Cor do texto','color'):null,swatches('Cor do fundo','bg'),
   b.type!=='divider'?field('Alinhamento',select(b.align||'left',[['left','Esquerda'],['center','Centro'],['right','Direita']],e=>done(a=>{seek(a,b.id).b.align=e.target.value}))):null,
   b.type==='image'?field('Largura da imagem',select(String(b.width||100),[['35','Pequena'],['60','Média'],['80','Grande'],['100','Largura toda']],e=>done(a=>{seek(a,b.id).b.width=Number(e.target.value)}))):null,
+  blockSizeFrame(pid,b,done),
   b.type==='divider'?null:field('Formato',select(b.frame||'',[['','Simples'],['borda','Com borda'],['sombra','Cartão com sombra']],e=>done(a=>{seek(a,b.id).b.frame=e.target.value})))));
 }
+/* moldura estampada e tamanho para qualquer bloco/widget */
+const BLK_SIZES=[['','Automático (padrão)'],['33','Pequeno'],['50','Médio'],['66','Grande'],['100','Inteiro']];
+function blockFrame(el,b){const f=b.fr;if(!el||!f||!PATTERNS[f.pat])return;const pat=PATTERNS[f.pat],bg=hex(b.bg)||'var(--card)';
+ el.style.border=(f.bw||10)+'px solid transparent';el.style.borderRadius='18px';el.style.backgroundImage=`linear-gradient(${bg},${bg}),${pat[1]}`;el.style.backgroundSize='auto,'+pat[2];el.style.backgroundClip='padding-box,border-box';el.style.backgroundOrigin='padding-box,border-box';el.style.backgroundColor='transparent'}
+function blockSizeFrame(pid,b,done){const free=String(pid).startsWith('extra-')||!!b.pos,fr=b.fr||{};
+ const cur=free?String(Math.round(cvPos(b).w*100)):String(b.sz||'');
+ const sizes=free?BLK_SIZES.slice(1):BLK_SIZES;
+ const near=sizes.reduce((m,x)=>Math.abs(+x[0]-+cur)<Math.abs(+m[0]-+cur)?x:m,sizes[0]);
+ return [h('strong',{},'Tamanho e moldura'),
+  field('Tamanho da caixa',select(free?near[0]:cur,sizes,e=>{const v=e.target.value;if(free){done(a=>{const x=seek(a,b.id).b;x.pos={...cvPos(x),w:Number(v)/100};x.pos.x=Math.min(x.pos.x,Math.max(0,1-x.pos.w))})}else done(a=>{const x=seek(a,b.id).b;if(v)x.sz=Number(v);else delete x.sz})})),
+  field('Moldura estampada',select(fr.pat||'',[['','Sem moldura'],...Object.entries(PATTERNS).map(([k,q])=>[k,q[0]])],e=>done(a=>{const x=seek(a,b.id).b;if(e.target.value)x.fr={...(x.fr||{}),pat:e.target.value};else delete x.fr}))),
+  fr.pat?field('Espessura da moldura',select(String(fr.bw||10),[['5','Fina'],['10','Média'],['16','Grossa']],e=>done(a=>{const x=seek(a,b.id).b;x.fr={...(x.fr||{}),bw:Number(e.target.value)}}))):null]}
 function blockRow(pid,b){
  const color=hex(b.color)||(hex(b.bg)?readable(b.bg):'');
  const row=h('div',{class:'blockrow','data-block':b.id});
@@ -2466,6 +2515,7 @@ function blockRow(pid,b){
  dragger(handle,{immediate:false,move:e=>{target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.blockrow');document.querySelectorAll('.blockrow.over').forEach(x=>x.classList.remove('over'));if(target!==row)target?.classList.add('over')},
   drop:()=>{document.querySelectorAll('.blockrow.over').forEach(x=>x.classList.remove('over'));const to=target?.dataset.block;if(to&&to!==b.id)change(pid,a=>moveBefore(a,b.id,to))}});
  row.append(handle,h('div',{class:'pblock pb-'+b.type+(b.frame?' f-'+b.frame:'')+(hex(b.bg)?' filled':''),style:(hex(b.bg)?'background:'+hex(b.bg)+';':'')+(color?'color:'+color+';':'')+'text-align:'+(['center','right'].includes(b.align)?b.align:'left')},blockBody(pid,b)));
+ {const pb=row.querySelector('.pblock');blockFrame(pb,b);if(b.sz&&pb)pb.style.width=b.sz+'%'}
  return row;
 }
 function formatBar(){
@@ -2594,17 +2644,36 @@ function cvCommit(pid,id,patch){
  const sel=card.querySelector('.cv-bar select');if(sel){const near=CV_SIZES.reduce((m,x)=>Math.abs(x[2]-q.w)<Math.abs(m[2]-q.w)?x:m),exact=Math.abs(near[2]-q.w)<.03;if(!exact&&!sel.querySelector('option[value=x]'))sel.append(h('option',{value:'x'},'Personalizado'));sel.value=exact?near[0]:'x'}
  card.parentNode?._fit?.();
 }
+
+/* distâncias entre caixas da área livre (px) */
+const cvSnap=()=>Math.max(1,+(Store.pref('cvsnap',{v:8}).v)||8);
+function cvNear(card,host,l,t,w,hh){
+ const me={l,t,r:l+w,b:t+hh},o={};
+ [...host.children].filter(c=>c.classList?.contains('cv-card')&&c!==card).forEach(c=>{
+  const r={l:c.offsetLeft,t:c.offsetTop,r:c.offsetLeft+c.offsetWidth,b:c.offsetTop+c.offsetHeight};
+  const ox=Math.min(me.r,r.r)-Math.max(me.l,r.l)>0,oy=Math.min(me.b,r.b)-Math.max(me.t,r.t)>0;
+  if(ox&&r.b<=me.t){const g=me.t-r.b;if(!o.up||g<o.up.g)o.up={g,at:{x:(Math.max(me.l,r.l)+Math.min(me.r,r.r))/2,y:(me.t+r.b)/2}}}
+  if(ox&&r.t>=me.b){const g=r.t-me.b;if(!o.down||g<o.down.g)o.down={g,at:{x:(Math.max(me.l,r.l)+Math.min(me.r,r.r))/2,y:(me.b+r.t)/2}}}
+  if(oy&&r.r<=me.l){const g=me.l-r.r;if(!o.left||g<o.left.g)o.left={g,at:{x:(me.l+r.r)/2,y:(Math.max(me.t,r.t)+Math.min(me.b,r.b))/2}}}
+  if(oy&&r.l>=me.r){const g=r.l-me.r;if(!o.right||g<o.right.g)o.right={g,at:{x:(me.r+r.l)/2,y:(Math.max(me.t,r.t)+Math.min(me.b,r.b))/2}}}
+ });
+ return o;
+}
+function cvShowGaps(host,o){
+ host.querySelectorAll('.cv-gap').forEach(x=>x.remove());
+ Object.values(o).forEach(v=>{const g=h('span',{class:'cv-gap','aria-hidden':'true'},Math.round(v.g)+' px');g.style.left=v.at.x+'px';g.style.top=v.at.y+'px';host.append(g)});
+}
 function cvDrag(handle,card,host,pid,b,onTap){
  handle.addEventListener('pointerdown',e=>{
   if(e.button>0||matchMedia('(max-width:640px)').matches)return;
   e.preventDefault();handle.setPointerCapture(e.pointerId);
   const W=host.clientWidth,sx=e.clientX,sy=e.clientY,l0=card.offsetLeft,t0=card.offsetTop;let dx=0,dy=0,moved=false;
-  const mv=ev=>{dx=ev.clientX-sx;dy=ev.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>4&&!moved){moved=true;card.classList.add('dragging')}if(moved)card.style.transform='translate('+dx+'px,'+dy+'px)'};
+  const mv=ev=>{dx=ev.clientX-sx;dy=ev.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>4&&!moved){moved=true;card.classList.add('dragging')}if(moved){card.style.transform='translate('+dx+'px,'+dy+'px)';const sn=cvSnap(),nl=Math.max(0,Math.min(W-card.offsetWidth,l0+dx)),nt=Math.max(0,Math.round((t0+dy)/sn)*sn);cvShowGaps(host,cvNear(card,host,nl,nt,card.offsetWidth,card.offsetHeight))}};
   const up=()=>{handle.removeEventListener('pointermove',mv);handle.removeEventListener('pointerup',up);handle.removeEventListener('pointercancel',up);
-   card.classList.remove('dragging');card.style.transform='';
+   card.classList.remove('dragging');card.style.transform='';host.querySelectorAll('.cv-gap').forEach(x=>x.remove());
    if(!moved)return onTap();
    const w=card.offsetWidth/W;
-   cvCommit(pid,b.id,{x:cvR(Math.max(0,Math.min(1-w,(l0+dx)/W))),y:Math.max(0,Math.round((t0+dy)/8)*8)});
+   cvCommit(pid,b.id,{x:cvR(Math.max(0,Math.min(1-w,(l0+dx)/W))),y:Math.max(0,Math.round((t0+dy)/cvSnap())*cvSnap())});
   };
   handle.addEventListener('pointermove',mv);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);
  });
@@ -2639,6 +2708,7 @@ function cvCard(pid,b,host,fresh,edit){
  card.append(h('div',{class:'cv-body'},h('div',{class:'pblock pb-'+b.type+(b.frame?' f-'+b.frame:'')+(hex(b.bg)?' filled':''),style:(hex(b.bg)?'background:'+hex(b.bg)+';':'')+(color?'color:'+color+';':'')+'text-align:'+(['center','right'].includes(b.align)?b.align:'left')},blockBody(pid,b))));
  if(edit){const grip=h('span',{class:'cv-grip',title:'Arraste para mudar o tamanho. Toque duas vezes para altura automática.','aria-hidden':'true'});cvResize(grip,card,host,pid,b);card.append(grip)}
  if(hex(b.bg))card.style.background=hex(b.bg);
+ if(b.fr&&typeof blockFrame==='function'){blockFrame(card,b)}
  return card;
 }
 function canvasView(pid,blocks,edit=cvEditing(pid)){
@@ -2675,6 +2745,32 @@ function freeBar(pid,blocks){
   btn('Biblioteca',go(()=>{ensureExtra(pid);LibCtx.dest={pid,after:last()};LibCtx.view='all';LibCtx.type='';App.go('library')}),'ghost small'),
   blocks.length?btn('Salvar como modelo',go(()=>saveMine(blocks,'Minha composição')),'ghost small'):null));
  return wrap;
+}
+
+/* posição e distâncias exatas, em px, no 🎨 da caixa (só na área livre) */
+function cvExact(pid,b){
+ const card=document.querySelector('.cv-card[data-block="'+b.id+'"]');if(!card||!card.parentNode)return null;
+ const host=card.parentNode,W=()=>host.clientWidth;
+ const num=(label,get,set,hint)=>{const i=h('input',{type:'number',inputmode:'numeric',value:get()===''?'':Math.round(get()),'aria-label':label,style:'width:100%',placeholder:hint||''});
+  const upd=v=>{set(v);const c=document.querySelector('.cv-card[data-block="'+b.id+'"]');if(c)setTimeout(()=>{i.value=get()===''?'':Math.round(get())},30)};
+  i.onchange=()=>{if(i.value!=='')upd(+i.value)};
+  return h('div',{class:'col',style:'gap:2px;font-size:12px'},h('span',{},label),h('div',{class:'row nowrap'},btn('−',()=>{upd((+i.value||0)-1);i.value=(+i.value||0)-1},'small ghost'),i,btn('+',()=>{upd((+i.value||0)+1);i.value=(+i.value||0)+1},'small ghost')))};
+ const cur=()=>{const c=document.querySelector('.cv-card[data-block="'+b.id+'"]');return c?cvNear(c,host,c.offsetLeft,c.offsetTop,c.offsetWidth,c.offsetHeight):{}};
+ const mv=patch=>cvCommit(pid,b.id,patch);
+ return h('div',{class:'col',style:'gap:8px'},h('strong',{},'Posição e distâncias exatas (px)'),
+  h('div',{class:'grid2',style:'display:grid;grid-template-columns:1fr 1fr;gap:8px'},
+   num('Da esquerda',()=>card.offsetLeft,v=>mv({x:cvR(Math.max(0,Math.min(1-card.offsetWidth/W(),v/W())))})),
+   num('Do topo',()=>card.offsetTop,v=>mv({y:Math.max(0,Math.round(v))})),
+   num('Largura',()=>card.offsetWidth,v=>mv({w:cvR(Math.max(.1,Math.min(1,v/W())))})),
+   num('Altura',()=>card.offsetHeight,v=>mv({h:Math.max(40,Math.round(v))}))),
+  h('strong',{},'Espaço até as caixas vizinhas'),
+  h('div',{class:'grid2',style:'display:grid;grid-template-columns:1fr 1fr;gap:8px'},
+   num('Da caixa de cima',()=>cur().up?cur().up.g:'',v=>{const o=cur();if(!o.up)return;mv({y:Math.max(0,Math.round(card.offsetTop-o.up.g+v))})},'sem caixa acima'),
+   num('Da caixa de baixo',()=>cur().down?cur().down.g:'',v=>{const o=cur();if(!o.down)return;mv({y:Math.max(0,Math.round(card.offsetTop+o.down.g-v))})},'sem caixa abaixo'),
+   num('Da caixa da esquerda',()=>cur().left?cur().left.g:'',v=>{const o=cur();if(!o.left)return;mv({x:cvR(Math.max(0,(card.offsetLeft-o.left.g+v)/W()))})},'sem caixa ao lado'),
+   num('Da caixa da direita',()=>cur().right?cur().right.g:'',v=>{const o=cur();if(!o.right)return;mv({x:cvR(Math.max(0,(card.offsetLeft+o.right.g-v)/W()))})},'sem caixa ao lado')),
+  field('Encaixe ao arrastar',select(String(cvSnap()),[['1','1 px (livre)'],['4','4 px'],['8','8 px (padrão)'],['16','16 px'],['24','24 px']],e=>Store.setPref('cvsnap',{v:+e.target.value}))),
+  h('small',{class:'muted'},'Ao arrastar uma caixa, aparecem os pixels de distância até as vizinhas.'));
 }
 
 /* Biblioteca parte 2: widgets novos. Cada um guarda seus dados no próprio bloco (cfg) e funciona em qualquer página e no Início. */
@@ -3753,7 +3849,7 @@ async function start(){
 }
 start();
 
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('.block')){document.querySelectorAll('.block.sel').forEach(x=>x.classList.remove('sel'));if(typeof Cal!=='undefined')Cal.selEv=null}});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.block')){const was=[...document.querySelectorAll('.block.sel')];was.forEach(x=>x.classList.remove('sel'));if(was.length&&typeof fitEvBlocks==='function')was.forEach(x=>fitEvBlocks(x.parentNode));if(typeof Cal!=='undefined')Cal.selEv=null}});
 </script>
 
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
