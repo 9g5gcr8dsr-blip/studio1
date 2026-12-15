@@ -86,7 +86,7 @@ main{flex:1;min-width:0;padding-block:14px 70px;padding-left:max(16px,env(safe-a
 .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap);align-items:stretch}
 .w{grid-column:span 4;min-width:0;border-radius:22px;background:color-mix(in srgb,var(--wbg,var(--card)) var(--walpha,100%),transparent);color:var(--wink,var(--ink));position:relative;border:1.5px solid color-mix(in srgb,var(--ink) 18%,transparent)}
 .w[data-size=m]{grid-column:span 6}.w[data-size=l]{grid-column:span 8}.w[data-size=xl]{grid-column:span 12}
-@media (max-width:1180px){.w,.w[data-size=m],.w[data-size=l]{grid-column:span 6}.w[data-size=xl]{grid-column:span 12}}
+@media (max-width:820px){.w,.w[data-size=s]{grid-column:span 6}.w[data-size=m]{grid-column:span 6}.w[data-size=l]{grid-column:span 12}.w[data-size=xl]{grid-column:span 12}}
 @media (max-width:640px){.w,.w[data-size]{grid-column:span 12}}
 .w.framed{border:0;padding:11px;background:var(--frame) 0 0/var(--framesize)}
 .w.framed>.in{height:100%;background:color-mix(in srgb,var(--wbg,var(--card)) var(--walpha,100%),transparent);border-radius:calc(var(--wr,22px) - 8px)}
@@ -567,6 +567,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .w[data-type=clock] .in>.col{align-items:center;justify-content:center;text-align:center}.w[data-type=clock] .liveclock{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:90px}.w[data-type=clock] .blocks{justify-content:center}.w[data-type=clock] .tabs{justify-content:center}.w[data-type=clock] .analog{margin:0 auto;display:block}
 .moodrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.moodbtn{font-size:30px;line-height:1;padding:8px 10px;border-radius:16px;border:2px solid transparent;background:color-mix(in srgb,var(--ink) 6%,transparent);cursor:pointer}.moodbtn[aria-pressed=true]{border-color:var(--ink);background:color-mix(in srgb,#E88BB4 35%,transparent);transform:scale(1.1)}
 .w[data-type=challenge] .chtable,.w[data-type=challenge] table{font-size:.92em}.w[data-type=challenge] .col{overflow-x:auto}
+.w[data-type=routine] section.panel,.w[data-type=challenge] section.panel{border:0;box-shadow:none;padding:0;background:transparent}
 </style>
 <div id="app"></div>
 <div id="boot" role="status"><div class="logo">STUDIO1</div><div class="orbit" aria-hidden="true"></div><p class="muted" id="bootnote">Carregando seu espaço…</p></div>
@@ -1425,23 +1426,11 @@ const Home={
   if(tools){const s=tools.querySelector('select');s.style.width='auto';s.setAttribute('aria-label','Largura do widget (em telas maiores)')}
   el.append(h('div',{class:'in'},tools,h('div',{class:'whead'},h('h2',{},cfg.title||def.name),def.go&&h('button',{type:'button',class:'link',onclick:()=>App.go(def.go)},'Abrir')),def.render(cfg)));
   if(cfg.h)el.style.minHeight=cfg.h+'px';
+  if(cfg.dx||cfg.dy)requestAnimationFrame(()=>el.isConnected&&applyOffset(el,cfg));
   if(editing){this.drag(el);sizeGrip(el,{sizes:[['s',4/12],['m',6/12],['l',8/12],['xl',1]],live:x=>{el.dataset.size=x[0]},commit:(sz,hv)=>{const q={};if(sz)q.size=sz;if(hv!==undefined)q.h=hv;Object.keys(q).length?this.config(cfg.id,q):App.render()}})}
   return el;
  },
- drag(el){
-  const handle=el.querySelector('.handle');
-  handle.addEventListener('pointerdown',e=>{
-   e.preventDefault();App.dragging=true;el.classList.add('dragging');const grid=el.parentElement;
-   const move=ev=>{
-    const over=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.w');
-    if(over&&over!==el&&over.parentElement===grid){const items=[...grid.children];grid.insertBefore(el,items.indexOf(el)<items.indexOf(over)?over.nextSibling:over)}
-    if(ev.clientY<90)scrollBy(0,-14);else if(ev.clientY>innerHeight-90)scrollBy(0,14);
-   };
-   const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);App.dragging=false;
-    const order=[...grid.children].map(n=>n.dataset.id),list=this.layout();this.save(order.map(id=>list.find(w=>w.id===id)).filter(Boolean))};
-   addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
-  });
- },
+ drag(el){const id=el.dataset.id,handle=el.querySelector('.handle');freeMove(el,handle,q=>this.config(id,q));handle.addEventListener('dblclick',()=>this.config(id,{dx:0,dy:0}))},
  tiles(){
   const colors=['#B5E5D3','#9ADBD8','#F5BFD6','#CDBDEB','#FFF9F0'];
   const shapes=["<circle cx='20' cy='20' r='12'/>","<path d='M20 5l4 11 11 4-11 4-4 11-4-11-11-4 11-4z'/>","<path d='M7 29a13 13 0 0 1 26 0h-6a7 7 0 0 0-14 0z'/>","<path d='M20 33C5 23 9 10 15 10q4 0 5 4 1-4 5-4c6 0 10 13-5 23z'/>","<g><circle cx='20' cy='11' r='7'/><circle cx='29' cy='20' r='7'/><circle cx='20' cy='29' r='7'/><circle cx='11' cy='20' r='7'/></g>"];
@@ -1460,7 +1449,7 @@ const Home={
   return [
    h('header',{class:'hero'},cover,h('div',{class:'hello'},h('div',{},h('h1',{},hi+(p.name?', '+p.name:'')),h('p',{class:'muted'},new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))),
     h('div',{class:'row'},!p.name&&btn('Colocar meu nome',()=>App.go('profile'),'ghost small'),btn(editing?'Concluir edição':'Editar página',()=>{editing=!editing;App.render()},'small')))),
-   editing&&h('div',{class:'notice row'},h('span',{class:'grow'},'Arraste por ✥ ou use as setas. 🎨 muda cores, fonte e estampa.'),btn('+ Widget',()=>this.gallery(),'small'),btn('+ Fita ou adesivo',()=>decoDialog('home'),'small'),btn('Restaurar padrão',()=>confirmBox('Restaurar o layout?','A posição e o visual dos widgets voltam ao padrão. Fotos e post-its adicionados saem da Home. Tarefas, compromissos, notas e hábitos continuam salvos.','Restaurar',()=>Store.remove('prefs','home')),'ghost small')),
+   editing&&h('div',{class:'notice row'},h('span',{class:'grow'},'Arraste por ✥ para soltar em qualquer lugar (toque duplo volta ao lugar). As setas trocam a ordem. 🎨 muda cores, fonte e estampa.'),btn('+ Widget',()=>this.gallery(),'small'),btn('+ Fita ou adesivo',()=>decoDialog('home'),'small'),btn('Restaurar padrão',()=>confirmBox('Restaurar o layout?','A posição e o visual dos widgets voltam ao padrão. Fotos e post-its adicionados saem da Home. Tarefas, compromissos, notas e hábitos continuam salvos.','Restaurar',()=>Store.remove('prefs','home')),'ghost small')),
    h('div',{class:'grid'},this.layout().map(w=>this.card(w)))
   ];
  }
@@ -1789,7 +1778,7 @@ function editBar(id,label,key,tabs){
  const on=!!MEDIT[id];
  const bar=[h('div',{class:'row'},btn(on?'Concluir edição':'Editar página',()=>{MEDIT[id]=!on;App.render()},'small'))];
  if(on){const ex='extra-'+key;
-  bar.push(h('div',{class:'notice row'},h('span',{class:'grow'},'Arraste por ✥ ou use as setas. 🎨 muda cores, fonte e estampa; ✕ esconde o quadro.'),
+  bar.push(h('div',{class:'notice row'},h('span',{class:'grow'},'Arraste por ✥ para soltar em qualquer lugar (toque duplo volta ao lugar). As setas trocam a ordem. 🎨 muda cores, fonte e estampa; ✕ esconde o quadro.'),
    btn('+ Fita ou adesivo',()=>decoDialog(OVLKEY||key),'small'),
    btn('+ Bloco',()=>{ensureExtra(ex);blockMenu(ex,(Store.get('pages',ex).blocks||[]).slice(-1)[0]?.id||'')},'small'),
    btn('+ Da Biblioteca',()=>{ensureExtra(ex);LibCtx.dest={pid:ex,after:(Store.get('pages',ex).blocks||[]).slice(-1)[0]?.id||''};LibCtx.view='all';LibCtx.type='';App.go('library')},'small'),
@@ -2884,6 +2873,11 @@ Object.assign(W,{
 /* Humor do dia (emojis) e Desafio (ligado aos mesmos registros da página de Hábitos e desafios) */
 const MOODS=[['😄','Radiante'],['🙂','Bem'],['😐','Neutro'],['😴','Cansada ou cansado'],['😢','Triste'],['😰','Ansiosa ou ansioso'],['😠','Irritada ou irritado']];
 Object.assign(W,{
+ routine:{name:'Rotina',size:'m',multi:true,go:'personal',render(cfg){
+  const all=recs('routine');
+  if(!all.length)return h('div',{class:'col'},h('p',{class:'muted'},'Nenhuma rotina ainda.'),btn('+ Criar rotina',()=>recForm('routine',{period:'Personalizada',title:''}),'small'));
+  const r=all.find(x=>x.id===cfg.rid)||all[0];
+  return h('div',{class:'col'},select(r.id,all.map(x=>[x.id,x.title||x.period||'Rotina']),e=>set(cfg,{rid:e.target.value})),routineCard(r))}},
  mood:{name:'Humor do dia',size:'s',go:'personal',render(){
   const k=today(),cur=recs('mood',r=>r.date===k).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0];
   const pick=t=>{if(cur)Store.put('records',cur.id,{...cur,title:t});else Store.put('records',uid(),{type:'mood',title:t,date:k,createdAt:Date.now()})};
@@ -2894,6 +2888,13 @@ Object.assign(W,{
   if(!list.length)return h('div',{class:'col'},h('p',{class:'muted'},'Nenhum desafio ainda.'),btn('+ Criar desafio',()=>challengeForm({from:today(),days:21}),'small'));
   const c=list.find(x=>x.id===cfg.cid)||list[0];
   return h('div',{class:'col'},list.length>1?select(c.id,list.map(x=>[x.id,x.title||'Desafio']),e=>set(cfg,{cid:e.target.value})):null,challengeCard(c))}}
+});
+Object.assign(W,{
+ routine:{name:'Rotina',size:'m',multi:true,go:'personal',render(cfg){
+  const all=recs('routine');
+  if(!all.length)return h('div',{class:'col'},h('p',{class:'muted'},'Nenhuma rotina criada ainda.'),btn('+ Rotina matinal',()=>recForm('routine',{period:'Matinal',title:'Rotina matinal'}),'small'));
+  const r=all.find(x=>x.id===cfg.rid)||all[0];
+  return h('div',{class:'col'},all.length>1?select(r.id,all.map(x=>[x.id,x.title||x.period||'Rotina']),e=>set(cfg,{rid:e.target.value})):null,routineCard(r))}}
 });
 })();
 
@@ -3294,6 +3295,23 @@ function jellyGame(cfg,box,cols){
  wrap.append(box,panel,stat);return wrap;
 }
 
+/* mover livremente (qualquer lugar da tela): guarda o deslocamento em relação ao lugar natural do quadro */
+function applyOffset(e,d){const par=e.parentElement;if(!par)return;const on=(d.dx||d.dy)&&innerWidth>640;
+ e.style.transform=on?'translate('+Math.round((d.dx||0)*par.clientWidth)+'px,'+(d.dy||0)+'px)':'';if(on){e.style.position='relative';e.style.zIndex=String(4+(d.z||0))}else if(!e.classList.contains('ledit')&&!e.classList.contains('editing')){e.style.zIndex=''}
+ const kids=[...par.children].filter(x=>x.dataset&&(x.dataset.lid||x.dataset.id));par.style.paddingBottom='';
+ const down=Math.max(0,...kids.map(x=>{const m=/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(x.style.transform||'');return m?+m[2]:0}));if(down>0&&innerWidth>640)par.style.paddingBottom=down+'px'}
+function freeMove(el,handle,commit){
+ handle.addEventListener('pointerdown',ev=>{
+  if(ev.button>0)return;ev.preventDefault();handle.setPointerCapture(ev.pointerId);App.dragging=true;el.classList.add('dragging');
+  const par=el.parentElement,W=par.clientWidth||1,sx=ev.clientX,sy=ev.clientY,m=/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(el.style.transform||''),x0=m?+m[1]:0,y0=m?+m[2]:0,sn=typeof cvSnap==='function'?cvSnap():8;
+  let x=x0,y=y0,raf=0;const tip=h('span',{class:'cv-gap'},'');document.body.append(tip);
+  const paint=()=>{raf=0;el.style.transform='translate('+x+'px,'+y+'px)';el.style.position='relative';el.style.zIndex='30';const r=el.getBoundingClientRect();tip.textContent=Math.round(x)+' · '+Math.round(y)+' px';tip.style.cssText='position:fixed;left:'+Math.max(4,r.left)+'px;top:'+Math.max(4,r.top-28)+'px;z-index:99'};
+  const mv=e=>{x=Math.round((x0+e.clientX-sx)/sn)*sn;y=Math.round((y0+e.clientY-sy)/sn)*sn;if(e.clientY<90)scrollBy(0,-14);else if(e.clientY>innerHeight-90)scrollBy(0,14);if(!raf)raf=requestAnimationFrame(paint)};
+  const up=()=>{cancelAnimationFrame(raf);handle.removeEventListener('pointermove',mv);handle.removeEventListener('pointerup',up);handle.removeEventListener('pointercancel',up);tip.remove();el.classList.remove('dragging');App.dragging=false;
+   commit({dx:Math.round(x/W*1000)/1000,dy:Math.round(y),z:1})};
+  handle.addEventListener('pointermove',mv);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);
+ });
+}
 /* trinquinho de redimensionar (canto inferior direito) para quadros, widgets e blocos */
 function sizeGrip(el,o){
  const g=h('span',{class:'sz-grip',title:'Arraste para mudar o tamanho. Toque duas vezes para voltar ao automático.','aria-hidden':'true'});
@@ -3331,7 +3349,7 @@ const Layout={
    const id=e.dataset.lid,d=cfg.u[id]||{};e.classList.add('lunit');
    if(d.hidden&&!edit){e.style.display='none';return}
    if(d.hidden&&edit)e.classList.add('lhidden');
-   this.size(e,d.size);
+   this.size(e,d.size);applyOffset(e,d);
    const bg=hex(d.bg),r=d.radius??null,a=(d.alpha??100);
    if(bg||a<100){const c=`color-mix(in srgb,${bg||'var(--card)'} ${a}%,transparent)`;e.style.backgroundColor=c}
    if(bg||d.ink)e.style.color=hex(d.ink)||(bg?readable(bg):'');
@@ -3358,14 +3376,7 @@ const Layout={
    ico('🎨','Mudar visual',()=>this.style(key,id)),
    d.hidden?btn('Mostrar de volta',()=>this.set(key,id,{hidden:false}),'ghost small'):ico('✕','Esconder quadro',()=>{this.set(key,id,{hidden:true});toast('Quadro escondido. Os registros continuam salvos.')}));
   const sel=t.querySelector('select');if(sel){sel.style.width='auto';sel.setAttribute('aria-label','Largura do quadro (em telas maiores)')}
-  t.querySelector('.handle').addEventListener('pointerdown',ev=>{
-   ev.preventDefault();App.dragging=true;e.classList.add('dragging');
-   const move=m=>{const over=document.elementFromPoint(m.clientX,m.clientY)?.closest('.lunit');
-    if(over&&over!==e&&over.parentElement===e.parentElement){const items=[...e.parentElement.children];e.parentElement.insertBefore(e,items.indexOf(e)<items.indexOf(over)?over.nextSibling:over)}
-    if(m.clientY<90)scrollBy(0,-14);else if(m.clientY>innerHeight-90)scrollBy(0,14)};
-   const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);e.classList.remove('dragging');App.dragging=false;this.put(key,{...this.get(key),order:this.order(scope)})};
-   addEventListener('pointermove',move);addEventListener('pointerup',up);
-  });
+  freeMove(e,t.querySelector('.handle'),q=>this.set(key,id,q));t.querySelector('.handle').addEventListener('dblclick',()=>this.set(key,id,{dx:0,dy:0}));
   return t;
  },
  style(key,id){
@@ -3439,7 +3450,7 @@ const TEMPLATES=(()=>{const L=[],t=(cat,name,desc,look,icon,blocks)=>L.push({id:
  t(TP,'Collection Archive','Arquivo de coleção: itens, origem e fotos.','tiffany','🗄',[H1('Minha coleção'),TB([['Item','Categoria','Origem','Data','Notas'],['','','','','']]),GAL]);
  return L})();
 /* widgets existentes e blocos prontos */
-const WDESC={clock:['Widgets funcionais','Hora ao vivo, em três estilos.'],quick:['Widgets funcionais','Atalhos para criar tarefa, compromisso, nota, treino e despesa.'],intention:['Wellness e autocuidado','A intenção do seu dia.'],tasks:['Listas e checklists','A lista de tarefas do app, com abas Hoje, Atrasadas, Futuras e Prioridades.'],calendar:['Calendários e planejamentos','Mini calendário mensal ligado ao calendário principal.'],agenda:['Calendários e planejamentos','Compromissos de hoje.'],upcoming:['Calendários e planejamentos','Próximos compromissos.'],countdown:['Widgets funcionais','Contagem regressiva para o próximo evento marcado.'],habits:['Organização pessoal','Hábitos do dia com sequência.'],week:['Widgets funcionais','Gráfico da semana: tarefas, hábitos, treinos e estudos.'],gratitude:['Wellness e autocuidado','Lista de gratidão do dia.'],gratmonth:['Wellness e autocuidado','Dez gratidões do mês.'],quote:['Widgets decorativos','Frase ou lembrete seu.'],notes:['Organização pessoal','Últimas notas.'],sticky:['Widgets decorativos','Post-it colorido.'],image:['Memórias e registros','Foto ou GIF seu.'],stopwatch:['Widgets funcionais','Cronômetro com voltas.'],timer:['Widgets funcionais','Timer com aviso ao terminar (app aberto).'],calculator:['Widgets funcionais','Calculadora simples.'],converter:['Widgets funcionais','Conversor de comprimento, peso, volume e moeda (cotação digitada por você).'],wishlist:['Listas e checklists','Lista de desejos com caixinhas.'],reminders:['Widgets funcionais','Lembretes com data e hora; atrasados ficam em destaque.'],futureself:['Widgets criativos e interativos','Carta lacrada que só abre na data escolhida.'],colorday:['Widgets criativos e interativos','Cor do dia, roda de cores e paletas salvas.'],waitingfor:['Widgets criativos e interativos','O que você espera de alguém, e desde quando.'],wheel:['Widgets criativos e interativos','Roda para sortear opções suas.'],minivase:['Widgets decorativos','Vasinho com até 7 flores e 5 folhas; 5 vasos, 7 flores e 5 folhas à escolha.'],aquarium:['Widgets decorativos','Aquário com peixinhos nadando e bolhas.'],jellyfish:['Widgets decorativos','Águas-vivas flutuando no mar escuro.']};
+const WDESC={routine:['Wellness e autocuidado','Uma das suas rotinas (matinal, noturna ou personalizada), ligada à página de Rotinas.'],mood:['Wellness e autocuidado','Escolha o humor do dia com emojis.'],challenge:['Wellness e autocuidado','Um desafio com a grade de marcações, ligado à página de Hábitos e desafios.'],clock:['Widgets funcionais','Hora ao vivo, em três estilos.'],quick:['Widgets funcionais','Atalhos para criar tarefa, compromisso, nota, treino e despesa.'],intention:['Wellness e autocuidado','A intenção do seu dia.'],tasks:['Listas e checklists','A lista de tarefas do app, com abas Hoje, Atrasadas, Futuras e Prioridades.'],calendar:['Calendários e planejamentos','Mini calendário mensal ligado ao calendário principal.'],agenda:['Calendários e planejamentos','Compromissos de hoje.'],upcoming:['Calendários e planejamentos','Próximos compromissos.'],countdown:['Widgets funcionais','Contagem regressiva para o próximo evento marcado.'],habits:['Organização pessoal','Hábitos do dia com sequência.'],week:['Widgets funcionais','Gráfico da semana: tarefas, hábitos, treinos e estudos.'],gratitude:['Wellness e autocuidado','Lista de gratidão do dia.'],gratmonth:['Wellness e autocuidado','Dez gratidões do mês.'],quote:['Widgets decorativos','Frase ou lembrete seu.'],notes:['Organização pessoal','Últimas notas.'],sticky:['Widgets decorativos','Post-it colorido.'],image:['Memórias e registros','Foto ou GIF seu.'],stopwatch:['Widgets funcionais','Cronômetro com voltas.'],timer:['Widgets funcionais','Timer com aviso ao terminar (app aberto).'],calculator:['Widgets funcionais','Calculadora simples.'],converter:['Widgets funcionais','Conversor de comprimento, peso, volume e moeda (cotação digitada por você).'],wishlist:['Listas e checklists','Lista de desejos com caixinhas.'],reminders:['Widgets funcionais','Lembretes com data e hora; atrasados ficam em destaque.'],futureself:['Widgets criativos e interativos','Carta lacrada que só abre na data escolhida.'],colorday:['Widgets criativos e interativos','Cor do dia, roda de cores e paletas salvas.'],waitingfor:['Widgets criativos e interativos','O que você espera de alguém, e desde quando.'],wheel:['Widgets criativos e interativos','Roda para sortear opções suas.'],minivase:['Widgets decorativos','Vasinho com até 7 flores e 5 folhas; 5 vasos, 7 flores e 5 folhas à escolha.'],aquarium:['Widgets decorativos','Aquário com peixinhos nadando e bolhas.'],jellyfish:['Widgets decorativos','Águas-vivas flutuando no mar escuro.']};
 const BLOCKITEMS=[
  ['Calendário mensal','Calendários e planejamentos','O calendário principal do app, em visão mensal, em qualquer página.',[CAL('mes')]],
  ['Calendário semanal','Calendários e planejamentos','O calendário principal em visão de semana.',[CAL('semana')]],
@@ -3880,7 +3891,7 @@ async function start(){
  App.status=Store.mode==='cloud'?'Salvo e sincronizado':'Salvamento local';
  try{await Sync.load();Sync.start()}catch(e){}
  applyIcon();
- document.getElementById('boot').remove();try{purgeBin()}catch(e){}try{if(!Store.data.prefs.seed31){const l=Home.layout();if(!l.some(w=>w.type==='challenge'))Home.save([...l.filter(w=>w.type!=='x')].concat([{id:'challenge',type:'challenge',size:'xl'}]));Store.put('prefs','seed31',{done:true})}}catch(e){}App.render();lockScreen();
+ document.getElementById('boot').remove();try{purgeBin()}catch(e){}try{if(!Store.data.prefs.seed31&&!(()=>{try{return localStorage.getItem('studio1')}catch(e){return null}})()){const l=Home.layout();if(!l.some(w=>w.type==='challenge'))Home.save([...l.filter(w=>w.type!=='x')].concat([{id:'challenge',type:'challenge',size:'xl'}]));Store.put('prefs','seed31',{done:true})}}catch(e){}App.render();lockScreen();
  setInterval(tick,1000);
  setInterval(()=>Pomo.check(),500);
  document.addEventListener('focusout',()=>setTimeout(()=>{if(App.pending)App.render()},120));
