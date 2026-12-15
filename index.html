@@ -562,6 +562,11 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .man-card input.man-title,.man-card textarea,.man-chakra input{width:100%;font:inherit;padding:8px 10px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--ink) 20%,transparent);background:var(--card);color:var(--ink);box-sizing:border-box}
 .man-chakra{display:flex;flex-direction:column;gap:3px}.man-card .panels{display:block}
 .hero .cover.slim.tall{height:clamp(170px,30vw,300px)}.cover.tall>img{object-position:center}
+.sz-grip{position:absolute;right:3px;bottom:3px;width:24px;height:24px;touch-action:none;cursor:nwse-resize;opacity:.55;z-index:5;background:linear-gradient(135deg,transparent 0 52%,var(--ink) 52% 58%,transparent 58% 70%,var(--ink) 70% 76%,transparent 76%);border-radius:0 0 14px 0}
+.sz-grip:hover{opacity:1}.pblock{position:relative}
+.w[data-type=clock] .in>.col{align-items:center;justify-content:center;text-align:center}.w[data-type=clock] .liveclock{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:90px}.w[data-type=clock] .blocks{justify-content:center}.w[data-type=clock] .tabs{justify-content:center}.w[data-type=clock] .analog{margin:0 auto;display:block}
+.moodrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.moodbtn{font-size:30px;line-height:1;padding:8px 10px;border-radius:16px;border:2px solid transparent;background:color-mix(in srgb,var(--ink) 6%,transparent);cursor:pointer}.moodbtn[aria-pressed=true]{border-color:var(--ink);background:color-mix(in srgb,#E88BB4 35%,transparent);transform:scale(1.1)}
+.w[data-type=challenge] .chtable,.w[data-type=challenge] table{font-size:.92em}.w[data-type=challenge] .col{overflow-x:auto}
 </style>
 <div id="app"></div>
 <div id="boot" role="status"><div class="logo">STUDIO1</div><div class="orbit" aria-hidden="true"></div><p class="muted" id="bootnote">Carregando seu espaço…</p></div>
@@ -1419,7 +1424,8 @@ const Home={
    ico('🎨','Mudar visual',()=>this.style(cfg)),ico('✕','Retirar widget',()=>this.remove(cfg.id)));
   if(tools){const s=tools.querySelector('select');s.style.width='auto';s.setAttribute('aria-label','Largura do widget (em telas maiores)')}
   el.append(h('div',{class:'in'},tools,h('div',{class:'whead'},h('h2',{},cfg.title||def.name),def.go&&h('button',{type:'button',class:'link',onclick:()=>App.go(def.go)},'Abrir')),def.render(cfg)));
-  if(editing)this.drag(el);
+  if(cfg.h)el.style.minHeight=cfg.h+'px';
+  if(editing){this.drag(el);sizeGrip(el,{sizes:[['s',4/12],['m',6/12],['l',8/12],['xl',1]],live:x=>{el.dataset.size=x[0]},commit:(sz,hv)=>{const q={};if(sz)q.size=sz;if(hv!==undefined)q.h=hv;Object.keys(q).length?this.config(cfg.id,q):App.render()}})}
   return el;
  },
  drag(el){
@@ -1912,7 +1918,7 @@ Pages.personal=()=>moduleView('personal','Desenvolvimento pessoal','Seu espaço 
  ['routines','Rotinas',()=>[h('div',{class:'row'},['Matinal','Noturna','Personalizada'].map(p=>btn('+ Rotina '+p.toLowerCase(),()=>recForm('routine',{period:p,title:p==='Personalizada'?'':'Rotina '+p.toLowerCase()}),'ghost small'))),h('div',{class:'panels'},recs('routine').map(routineCard))]],
  ['journal','Diários',()=>{const list=Store.all('days').filter(d=>d.intention).sort((a,b)=>b.id.localeCompare(a.id));return [collection('journal',{group:'kind'}),panel('Intenções do dia escritas na Home',list.length?listOr(list.slice(0,60).map(d=>h('li',{class:'item'},h('span',{class:'t'},h('span',{},d.intention),h('small',{},niceDay(d.id,{day:'numeric',month:'long',year:'numeric'}))))),''):h('p',{class:'muted'},'O histórico aparece aqui.'))]}],
  ['grat','Diário de gratidão',gratitudeDiary],
- ['mood','Bem-estar emocional',()=>{const moods=recs('mood',r=>r.date>=addDays(today(),-29));return [panel('Humor nos últimos 30 dias',barChart(group(moods,r=>r.title))),collection('mood',{view:'calendario'}),collection('selfcare')]}],
+ ['mood','Bem-estar emocional',()=>{const moods=recs('mood',r=>r.date>=addDays(today(),-29));return [panel('Humor do dia',W.mood.render({})),panel('Humor nos últimos 30 dias',barChart(group(moods,r=>r.title))),collection('mood',{view:'calendario'}),collection('selfcare')]}],
  ['wish','Desejos e conquistas',()=>[collection('wish',{group:'kind',view:'galeria'}),collection('win',{group:'kind'})]],
  ['ideas','Sugestões',()=>[h('p',{class:'muted'},'São ideias de uma lista pronta dentro do app, que muda a cada dia. Não são geradas por inteligência artificial.'),h('div',{class:'panels'},Object.keys(IDEAS).map(k=>panel(k,h('p',{class:'quote'},ideaOf(k,ideaShift)),k==='Hábito'?btn('Adicionar aos meus hábitos',()=>{Store.put('habits',uid(),{title:ideaOf(k,ideaShift),freq:'Diário',createdAt:Date.now()});toast('Hábito criado')},'small'):k==='Autocuidado'?btn('Salvar no autocuidado',()=>recForm('selfcare',{title:ideaOf(k,ideaShift)}),'small'):k==='Reflexão'?btn('Escrever sobre isso',()=>recForm('journal',{kind:'Reflexão',title:ideaOf(k,ideaShift)}),'small'):btn('Criar tarefa',()=>recordForm('tasks',{title:ideaOf(k,ideaShift)}),'small')))),btn('Outras sugestões',()=>{ideaShift++;App.render()},'ghost')]]
 ]);
@@ -2515,7 +2521,8 @@ function blockRow(pid,b){
  dragger(handle,{immediate:false,move:e=>{target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.blockrow');document.querySelectorAll('.blockrow.over').forEach(x=>x.classList.remove('over'));if(target!==row)target?.classList.add('over')},
   drop:()=>{document.querySelectorAll('.blockrow.over').forEach(x=>x.classList.remove('over'));const to=target?.dataset.block;if(to&&to!==b.id)change(pid,a=>moveBefore(a,b.id,to))}});
  row.append(handle,h('div',{class:'pblock pb-'+b.type+(b.frame?' f-'+b.frame:'')+(hex(b.bg)?' filled':''),style:(hex(b.bg)?'background:'+hex(b.bg)+';':'')+(color?'color:'+color+';':'')+'text-align:'+(['center','right'].includes(b.align)?b.align:'left')},blockBody(pid,b)));
- {const pb=row.querySelector('.pblock');blockFrame(pb,b);if(b.sz&&pb)pb.style.width=b.sz+'%'}
+ {const pb=row.querySelector('.pblock');blockFrame(pb,b);if(b.sz&&pb){pb.style.width=b.sz+'%';pb.style.flex='none'}if(b.mh&&pb)pb.style.minHeight=b.mh+'px';
+  if(pb&&b.type!=='divider'){pb.style.position='relative';sizeGrip(pb,{sizes:[['33',.33],['50',.5],['66',.66],['100',1]],live:x=>{pb.style.flex='none';pb.style.width=x[0]+'%'},commit:(sz,hv)=>change(pid,a=>{const x=seek(a,b.id).b;if(sz)x.sz=Number(sz);if(hv===0)delete x.mh;else if(hv)x.mh=hv})})}}
  return row;
 }
 function formatBar(){
@@ -2872,6 +2879,21 @@ Object.assign(W,{
   return h('div',{class:'col'},h('strong',{},'🎡 Roda das possibilidades'),h('div',{style:'position:relative'},h('div',{'aria-hidden':'true',style:'text-align:center;font-size:20px'},'▼'),disc),res,
    h('div',{class:'row'},btn('Girar',()=>{const k=Math.floor(Math.random()*n);rot+=1440+(360-(k+.5)*360/n)-(rot%360);disc.style.transform='rotate('+rot+'deg)';setTimeout(()=>{res.textContent='Resultado: '+opts[k];cfg.last=opts[k]},3100)},'small')),
    h('details',{},h('summary',{},'Editar opções ('+n+')'),h('ul',{class:'plainlist'},opts.map((o,i)=>h('li',{class:'row'},h('span',{class:'grow'},o),n>2?ico('✕','Remover '+o,()=>set(cfg,{opts:opts.filter((_,j)=>j!==i)})):null))),h('div',{class:'row'},h('input',{placeholder:'Nova opção','aria-label':'Nova opção',oninput:e=>txt=e.target.value}),btn('+',()=>txt.trim()&&opts.length<12&&set(cfg,{opts:[...opts,txt.trim()]}),'small'))))}}
+});
+
+/* Humor do dia (emojis) e Desafio (ligado aos mesmos registros da página de Hábitos e desafios) */
+const MOODS=[['😄','Radiante'],['🙂','Bem'],['😐','Neutro'],['😴','Cansada ou cansado'],['😢','Triste'],['😰','Ansiosa ou ansioso'],['😠','Irritada ou irritado']];
+Object.assign(W,{
+ mood:{name:'Humor do dia',size:'s',go:'personal',render(){
+  const k=today(),cur=recs('mood',r=>r.date===k).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0];
+  const pick=t=>{if(cur)Store.put('records',cur.id,{...cur,title:t});else Store.put('records',uid(),{type:'mood',title:t,date:k,createdAt:Date.now()})};
+  return h('div',{class:'col moodw'},h('div',{class:'moodrow'},MOODS.map(([e,t])=>h('button',{type:'button',class:'moodbtn',title:t,'aria-label':t,'aria-pressed':String(cur?.title===t),onclick:()=>pick(t)},e))),
+   h('p',{class:'muted'},cur?'Hoje: '+cur.title:'Como você está agora?'))}},
+ challenge:{name:'Desafio',size:'xl',go:'personal',render(cfg){
+  const k=today(),all=recs('challenge'),live=all.filter(c=>c.from&&addDays(c.from,Number(c.days)||0)>=k),list=live.length?live:all;
+  if(!list.length)return h('div',{class:'col'},h('p',{class:'muted'},'Nenhum desafio ainda.'),btn('+ Criar desafio',()=>challengeForm({from:today(),days:21}),'small'));
+  const c=list.find(x=>x.id===cfg.cid)||list[0];
+  return h('div',{class:'col'},list.length>1?select(c.id,list.map(x=>[x.id,x.title||'Desafio']),e=>set(cfg,{cid:e.target.value})):null,challengeCard(c))}}
 });
 })();
 
@@ -3272,13 +3294,27 @@ function jellyGame(cfg,box,cols){
  wrap.append(box,panel,stat);return wrap;
 }
 
+/* trinquinho de redimensionar (canto inferior direito) para quadros, widgets e blocos */
+function sizeGrip(el,o){
+ const g=h('span',{class:'sz-grip',title:'Arraste para mudar o tamanho. Toque duas vezes para voltar ao automático.','aria-hidden':'true'});
+ g.addEventListener('pointerdown',e=>{
+  if(e.button>0)return;e.preventDefault();e.stopPropagation();g.setPointerCapture(e.pointerId);App.dragging=true;
+  const par=el.parentElement,W=par.clientWidth||1,sx=e.clientX,sy=e.clientY,w0=el.offsetWidth,h0=el.offsetHeight;let pick=null,hh=h0,raf=0;
+  const paint=()=>{raf=0;el.style.minHeight=hh+'px';if(pick&&o.live)o.live(pick)};
+  const mv=m=>{const f=(w0+m.clientX-sx)/W;pick=o.sizes.reduce((a,x)=>Math.abs(x[1]-f)<Math.abs(a[1]-f)?x:a,o.sizes[0]);hh=Math.max(60,h0+m.clientY-sy);if(!raf)raf=requestAnimationFrame(paint)};
+  const up=()=>{cancelAnimationFrame(raf);g.removeEventListener('pointermove',mv);g.removeEventListener('pointerup',up);g.removeEventListener('pointercancel',up);App.dragging=false;
+   o.commit(pick?pick[0]:null,Math.abs(hh-h0)>3?Math.round(hh):undefined)};
+  g.addEventListener('pointermove',mv);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up);
+ });
+ g.addEventListener('dblclick',()=>o.commit(null,0));
+ el.append(g);return g}
 /* Edição "como no Início" para os outros lotes: mover, redimensionar, mudar o visual e esconder cada quadro. */
 const Layout={
  get(key){return Store.pref('lay-'+key,{u:{},order:[]})},
  put(key,v){Store.put('prefs','lay-'+key,v)},
  set(key,id,patch){const c=this.get(key);this.put(key,{...c,u:{...c.u,[id]:{...(c.u[id]||{}),...patch}}})},
  units(scope){
-  const all=[...scope.querySelectorAll('.panels > section, .modbody > section, .modbody > .stats, .ovlhost > section.panel, .ovlhost > .stats')].filter(e=>!e.closest('.extras,.pblock'));
+  const all=[...scope.querySelectorAll('.panels > section, .modbody > section, .modbody > .stats, .ovlhost > section.panel, .ovlhost > .stats, .ovlhost > .col > section.panel, .ovlhost > .col > .panels > section, .calside > section, .modbody > .col > section, .modbody > .col > .stats')].filter(e=>!e.closest('.extras,.pblock'));
   const list=all.filter(e=>!all.some(o=>o!==e&&o.contains(e))),seen={};
   list.forEach(e=>{const base=(e.classList.contains('stats')?'indicadores':(e.querySelector('h2,h3')?.textContent||'quadro')).trim().slice(0,32);seen[base]=(seen[base]||0)+1;e.dataset.lid=base+(seen[base]>1?'#'+seen[base]:'')});
   return list;
@@ -3295,7 +3331,7 @@ const Layout={
    const id=e.dataset.lid,d=cfg.u[id]||{};e.classList.add('lunit');
    if(d.hidden&&!edit){e.style.display='none';return}
    if(d.hidden&&edit)e.classList.add('lhidden');
-   if(e.parentElement.classList.contains('panels')){const s=d.size;e.style.gridColumn=s==='xl'?'1 / -1':s==='l'?'span 2':''}
+   this.size(e,d.size);
    const bg=hex(d.bg),r=d.radius??null,a=(d.alpha??100);
    if(bg||a<100){const c=`color-mix(in srgb,${bg||'var(--card)'} ${a}%,transparent)`;e.style.backgroundColor=c}
    if(bg||d.ink)e.style.color=hex(d.ink)||(bg?readable(bg):'');
@@ -3303,16 +3339,22 @@ const Layout={
    if(r!=null)e.style.borderRadius=r+'px';
    const pat=PATTERNS[d.frame];
    if(pat){const c=bg?`color-mix(in srgb,${bg} ${a}%,transparent)`:'var(--card)';e.style.border='10px solid transparent';e.style.backgroundImage=`linear-gradient(${c},${c}),${pat[1]}`;e.style.backgroundSize=`auto,${pat[2]}`;e.style.backgroundClip='padding-box,border-box';e.style.backgroundOrigin='padding-box,border-box';e.style.backgroundColor='transparent'}
-   if(edit){e.classList.add('ledit');e.prepend(this.tools(key,e,d))}
+   if(d.h)e.style.minHeight=d.h+'px';
+   if(edit){e.classList.add('ledit');e.prepend(this.tools(key,e,d));
+    sizeGrip(e,{sizes:[['s',.33],['m',.5],['l',.66],['xl',1]],live:x=>this.size(e,x[0]),commit:(sz,hv)=>{const q={};if(sz)q.size=sz;if(hv!==undefined)q.h=hv;if(Object.keys(q).length)this.set(key,id,q)}})}
   });
  },
+ size(e,sz){const par=e.parentElement;if(!par)return;
+  if(par.classList.contains('panels')){if(!par.dataset.n){par.dataset.n=Math.max(1,getComputedStyle(par).gridTemplateColumns.split(' ').length);par.style.gridTemplateColumns='repeat(12,minmax(0,1fr))'}
+   const sp={s:4,m:6,l:8,xl:12}[sz]||Math.round(12/Number(par.dataset.n));e.style.gridColumn='span '+(innerWidth<=640?12:sp);e.style.width=''}
+  else{e.style.gridColumn='';e.style.width={s:'33%',m:'50%',l:'66%',xl:''}[sz]||'';e.style.maxWidth='100%';e.style.boxSizing='border-box'}},
  order(scope){return this.units(scope).map(e=>e.dataset.lid)},
  tools(key,e,d){
   const id=e.dataset.lid,scope=document.querySelector('.ovlhost'),inPanels=e.parentElement.classList.contains('panels');
   const swap=dir=>{const sib=[...e.parentElement.children].filter(x=>x.classList.contains('lunit')),i=sib.indexOf(e),o=sib[i+dir];if(!o)return;dir<0?o.before(e):o.after(e);this.put(key,{...this.get(key),order:this.order(scope)})};
   const t=h('div',{class:'tools ltools'},
    ico('✥','Arrastar para mover',null,'handle'),ico('↑','Mover para antes',()=>swap(-1)),ico('↓','Mover para depois',()=>swap(1)),
-   inPanels?select(d.size||'m',[['s','Pequeno'],['m','Médio'],['l','Largo'],['xl','Largura total']],ev=>this.set(key,id,{size:ev.target.value})):null,
+   select(d.size||'',[['','Tamanho automático'],['s','Pequeno'],['m','Médio'],['l','Grande'],['xl','Largura total']],ev=>this.set(key,id,{size:ev.target.value})),
    ico('🎨','Mudar visual',()=>this.style(key,id)),
    d.hidden?btn('Mostrar de volta',()=>this.set(key,id,{hidden:false}),'ghost small'):ico('✕','Esconder quadro',()=>{this.set(key,id,{hidden:true});toast('Quadro escondido. Os registros continuam salvos.')}));
   const sel=t.querySelector('select');if(sel){sel.style.width='auto';sel.setAttribute('aria-label','Largura do quadro (em telas maiores)')}
@@ -3804,7 +3846,7 @@ const App={
    Store.mode==='local'&&((this.page==='profile'&&!Sync.cfg)||!Store.storageOK)&&h('div',{class:'notice'},Store.storageOK?'Os dados ficam só neste aparelho e não sincronizam. Baixe backups em Perfil e dados.':'Este navegador não está guardando dados. O que você escrever pode sumir ao fechar.'),
    content);
   root.replaceChildren(h('div',{class:'shell'+(hidden?' noside':'')+(old?.classList.contains('menu')?' menu':'')},side,h('div',{id:'scrim',onclick:menu}),main));
-  side.scrollTop=sideScroll;if(okey&&!['home','calendar','pages'].includes(this.page))Layout.apply(okey,!!MEDIT[this.page]);scrollTo(0,y);tick();
+  side.scrollTop=sideScroll;if(okey&&!['home','pages'].includes(this.page))Layout.apply(okey,!!MEDIT[this.page]);scrollTo(0,y);tick();
  }
 };
 let lastStamp='';
@@ -3838,7 +3880,7 @@ async function start(){
  App.status=Store.mode==='cloud'?'Salvo e sincronizado':'Salvamento local';
  try{await Sync.load();Sync.start()}catch(e){}
  applyIcon();
- document.getElementById('boot').remove();try{purgeBin()}catch(e){}App.render();lockScreen();
+ document.getElementById('boot').remove();try{purgeBin()}catch(e){}try{if(!Store.data.prefs.seed31){const l=Home.layout();if(!l.some(w=>w.type==='challenge'))Home.save([...l.filter(w=>w.type!=='x')].concat([{id:'challenge',type:'challenge',size:'xl'}]));Store.put('prefs','seed31',{done:true})}}catch(e){}App.render();lockScreen();
  setInterval(tick,1000);
  setInterval(()=>Pomo.check(),500);
  document.addEventListener('focusout',()=>setTimeout(()=>{if(App.pending)App.render()},120));
