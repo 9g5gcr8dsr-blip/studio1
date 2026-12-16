@@ -569,6 +569,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .w[data-type=challenge] .chtable,.w[data-type=challenge] table{font-size:.92em}.w[data-type=challenge] .col{overflow-x:auto}
 .w[data-type=routine] section.panel,.w[data-type=challenge] section.panel{border:0;box-shadow:none;padding:0;background:transparent}
 .gd-line{pointer-events:none;z-index:98}
+.extras{position:relative;z-index:8}.canvas{overflow:visible}
 </style>
 <div id="app"></div>
 <div id="boot" role="status"><div class="logo">STUDIO1</div><div class="orbit" aria-hidden="true"></div><p class="muted" id="bootnote">Carregando seu espaço…</p></div>
@@ -2660,17 +2661,18 @@ function cvShowGaps(host,o){
  host.querySelectorAll('.cv-gap').forEach(x=>x.remove());
  Object.values(o).forEach(v=>{const g=h('span',{class:'cv-gap','aria-hidden':'true'},Math.round(v.g)+' px');g.style.left=v.at.x+'px';g.style.top=v.at.y+'px';host.append(g)});
 }
+const cvMinY=host=>{const m=host.closest('main');return m?-Math.round(host.getBoundingClientRect().top-m.getBoundingClientRect().top):0};
 function cvDrag(handle,card,host,pid,b,onTap){
  handle.addEventListener('pointerdown',e=>{
   if(e.button>0||matchMedia('(max-width:640px)').matches)return;
   e.preventDefault();handle.setPointerCapture(e.pointerId);
-  const W=host.clientWidth,sx=e.clientX,sy=e.clientY,l0=card.offsetLeft,t0=card.offsetTop;let dx=0,dy=0,moved=false;const others=()=>[...host.querySelectorAll(':scope>.cv-card')].filter(c=>c!==card).map(c=>({l:c.offsetLeft,t:c.offsetTop,w:c.offsetWidth,h:c.offsetHeight}));const glayer=h('div',{class:'gd-layer'});glayer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:60';host.append(glayer);
-  const mv=ev=>{dx=ev.clientX-sx;dy=ev.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>4&&!moved){moved=true;card.classList.add('dragging')}if(moved){const sn=cvSnap();let nl=Math.max(0,Math.min(W-card.offsetWidth,l0+dx)),nt=Math.max(0,Math.round((t0+dy)/sn)*sn);const gs=guideSnap({l:nl,t:nt,w:card.offsetWidth,h:card.offsetHeight},others(),{l:0,t:0,w:W,h:host.clientHeight});nl+=gs.dx;nt+=gs.dy;dx=nl-l0;dy=nt-t0;card.style.transform='translate('+dx+'px,'+dy+'px)';cvShowGaps(host,cvNear(card,host,nl,nt,card.offsetWidth,card.offsetHeight));drawGuides(glayer,gs,'abs')}};
+  const W=host.clientWidth,sx=e.clientX,sy=e.clientY,l0=card.offsetLeft,t0=card.offsetTop;let dx=0,dy=0,moved=false;const others=()=>{const hr=host.getBoundingClientRect();return [...host.querySelectorAll(':scope>.cv-card')].filter(c=>c!==card).map(c=>({l:c.offsetLeft,t:c.offsetTop,w:c.offsetWidth,h:c.offsetHeight})).concat([...document.querySelectorAll('main .lunit,main .w')].filter(o=>!host.contains(o)&&o.offsetParent!==null).map(o=>{const q=o.getBoundingClientRect();return {l:q.left-hr.left,t:q.top-hr.top,w:q.width,h:q.height}}))};const glayer=h('div',{class:'gd-layer'});glayer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:60';host.append(glayer);
+  const mv=ev=>{dx=ev.clientX-sx;dy=ev.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>4&&!moved){moved=true;card.classList.add('dragging')}if(moved){const sn=cvSnap();let nl=Math.max(0,Math.min(W-card.offsetWidth,l0+dx)),nt=Math.max(cvMinY(host),Math.round((t0+dy)/sn)*sn);const gs=guideSnap({l:nl,t:nt,w:card.offsetWidth,h:card.offsetHeight},others(),{l:0,t:0,w:W,h:host.clientHeight});nl+=gs.dx;nt+=gs.dy;dx=nl-l0;dy=nt-t0;card.style.transform='translate('+dx+'px,'+dy+'px)';cvShowGaps(host,cvNear(card,host,nl,nt,card.offsetWidth,card.offsetHeight));drawGuides(glayer,gs,'abs')}};
   const up=()=>{handle.removeEventListener('pointermove',mv);handle.removeEventListener('pointerup',up);handle.removeEventListener('pointercancel',up);
    glayer.remove();card.classList.remove('dragging');card.style.transform='';host.querySelectorAll('.cv-gap').forEach(x=>x.remove());
    if(!moved)return onTap();
    const w=card.offsetWidth/W;
-   cvCommit(pid,b.id,{x:cvR(Math.max(0,Math.min(1-w,(l0+dx)/W))),y:Math.max(0,Math.round((t0+dy)/cvSnap())*cvSnap())});
+   cvCommit(pid,b.id,{x:cvR(Math.max(0,Math.min(1-w,(l0+dx)/W))),y:Math.max(cvMinY(host),Math.round((t0+dy)/cvSnap())*cvSnap())});
   };
   handle.addEventListener('pointermove',mv);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);
  });
@@ -2757,13 +2759,13 @@ function cvExact(pid,b){
  return h('div',{class:'col',style:'gap:8px'},h('strong',{},'Posição e distâncias exatas (px)'),
   h('div',{class:'grid2',style:'display:grid;grid-template-columns:1fr 1fr;gap:8px'},
    num('Da esquerda',()=>card.offsetLeft,v=>mv({x:cvR(Math.max(0,Math.min(1-card.offsetWidth/W(),v/W())))})),
-   num('Do topo',()=>card.offsetTop,v=>mv({y:Math.max(0,Math.round(v))})),
+   num('Do topo',()=>card.offsetTop,v=>mv({y:Math.max(cvMinY(card.parentNode),Math.round(v))})),
    num('Largura',()=>card.offsetWidth,v=>mv({w:cvR(Math.max(.1,Math.min(1,v/W())))})),
    num('Altura',()=>card.offsetHeight,v=>mv({h:Math.max(40,Math.round(v))}))),
   h('strong',{},'Espaço até as caixas vizinhas'),
   h('div',{class:'grid2',style:'display:grid;grid-template-columns:1fr 1fr;gap:8px'},
-   num('Da caixa de cima',()=>cur().up?cur().up.g:'',v=>{const o=cur();if(!o.up)return;mv({y:Math.max(0,Math.round(card.offsetTop-o.up.g+v))})},'sem caixa acima'),
-   num('Da caixa de baixo',()=>cur().down?cur().down.g:'',v=>{const o=cur();if(!o.down)return;mv({y:Math.max(0,Math.round(card.offsetTop+o.down.g-v))})},'sem caixa abaixo'),
+   num('Da caixa de cima',()=>cur().up?cur().up.g:'',v=>{const o=cur();if(!o.up)return;mv({y:Math.max(cvMinY(card.parentNode),Math.round(card.offsetTop-o.up.g+v))})},'sem caixa acima'),
+   num('Da caixa de baixo',()=>cur().down?cur().down.g:'',v=>{const o=cur();if(!o.down)return;mv({y:Math.max(cvMinY(card.parentNode),Math.round(card.offsetTop+o.down.g-v))})},'sem caixa abaixo'),
    num('Da caixa da esquerda',()=>cur().left?cur().left.g:'',v=>{const o=cur();if(!o.left)return;mv({x:cvR(Math.max(0,(card.offsetLeft-o.left.g+v)/W()))})},'sem caixa ao lado'),
    num('Da caixa da direita',()=>cur().right?cur().right.g:'',v=>{const o=cur();if(!o.right)return;mv({x:cvR(Math.max(0,(card.offsetLeft+o.right.g-v)/W()))})},'sem caixa ao lado')),
   field('Encaixe ao arrastar',select(String(cvSnap()),[['1','1 px (livre)'],['4','4 px'],['8','8 px (padrão)'],['16','16 px'],['24','24 px']],e=>Store.setPref('cvsnap',{v:+e.target.value}))),
