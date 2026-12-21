@@ -593,6 +593,15 @@ body.st-clean .btn,body.st-clean .quick,body.st-clean .chip,body.st-clean input,
 body.st-clean textarea,body.st-clean .editor{border-radius:18px}
 body.st-clean .btn{border-width:1px}
 body.st-clean .editing .w{outline:1.5px dashed color-mix(in srgb,var(--ink) 40%,transparent)}
+
+/* Lote 45: a barra de edição flutua por cima do cartão (não ocupa espaço), então Concluído e Edição têm o mesmo tamanho */
+.editing .w>.in>.tools,.editing .w>.tools{position:absolute;z-index:9;top:6px;left:6px;right:6px;margin:0;padding:4px 6px;border:1.5px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:16px;background:color-mix(in srgb,var(--bg) 94%,transparent);color:var(--ink);box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 18%,transparent)}
+.editing .w>.in>.tools select{min-height:34px}
+
+/* Lote 46: bordas quadradas (Aparência > Bordas do app) */
+body.sq .w,body.sq .panel,body.sq .hero,body.sq .stat,body.sq .tripcard,body.sq .libcard,body.sq .kcard,body.sq .cv-card,body.sq .ymonth,body.sq .month,body.sq .timewrap,body.sq .sheet,body.sq .sheetpage,body.sq .notice,body.sq .stylecard,body.sq .collcard,body.sq .selbar,body.sq .tools,body.sq .evchip,body.sq .block,body.sq .editor,body.sq .wkday,body.sq .quick,body.sq .btn,body.sq .chip,body.sq button.chip,body.sq input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),body.sq select,body.sq textarea,body.sq #side a,body.sq #side button,body.sq .w.framed>.in,body.sq .pblock,body.sq .toast{border-radius:4px!important}
+body.sq .w.framed{padding:11px}
+body.sq .cover{border-radius:0}
 </style>
 <div id="app"></div>
 <div id="boot" role="status"><div class="logo">STUDIO1</div><div class="orbit" aria-hidden="true"></div><p class="muted" id="bootnote">Carregando seu espaço…</p></div>
@@ -780,7 +789,7 @@ const PALETTES=[
  ['STUDIO1',LIGHT,DARK],
  ['Retrô',{bg:'#FFF3E2',ink:'#6A1638',card:'#FFFBF4',side:'#DBE586',accent:'#FF9BC2'},{bg:'#2B101C',ink:'#FFF0D9',card:'#401A2C',side:'#361524',accent:'#DBE586'}]
 ];
-const APPEARANCE={mode:'auto',light:{},dark:{},logoFont:'Shrikhand',titleFont:'Fraunces',bodyFont:'DM Sans',numFont:'DM Mono',scale:1,compact:false,minimal:false,calm:false,style:'',cardAlpha:100,sideAlpha:100,toneAlpha:100,accentAlpha:100,pageStyle:'liso',page1:'#F5BFD6',page2:'#9ADBD8',strength:35};
+const APPEARANCE={mode:'auto',light:{},dark:{},logoFont:'Shrikhand',titleFont:'Fraunces',bodyFont:'DM Sans',numFont:'DM Mono',scale:1,compact:false,minimal:false,calm:false,style:'',corners:'',cardAlpha:100,sideAlpha:100,toneAlpha:100,accentAlpha:100,pageStyle:'liso',page1:'#F5BFD6',page2:'#9ADBD8',strength:35};
 const hex=v=>/^#[0-9a-f]{6}$/i.test(v)?v:null;
 const lum=c=>{const [r,g,b]=[1,3,5].map(i=>{const x=parseInt(c.slice(i,i+2),16)/255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
 const readable=c=>lum(c)>.28?'#35223D':'#FFFFFF';
@@ -845,7 +854,7 @@ function applyTheme(){
   quadriculado:[`linear-gradient(${line} 1px,transparent 1px),linear-gradient(90deg,${line} 1px,transparent 1px)`,'24px 24px']};
  const [bg,size]=styles[a.pageStyle]||styles.liso;
  root.setProperty('--pagebg',bg);root.setProperty('--pagebgsize',size);
- for(const [k,v] of [['compact',a.compact],['minimal',a.minimal||a.style==='minimal'],['calm',a.calm],['st-mono',a.style==='mono'],['st-clean',a.style==='clean']])document.body.classList.toggle(k,!!v);
+ for(const [k,v] of [['compact',a.compact],['minimal',a.minimal||a.style==='minimal'],['calm',a.calm],['st-mono',a.style==='mono'],['st-clean',a.style==='clean'],['sq',a.corners==='square']])document.body.classList.toggle(k,!!v);
 }
 function colorField(label,value,onchange){
  const text=h('input',{value,maxlength:7,'aria-label':label+' (código hexadecimal)',style:'width:112px',onchange:e=>{let v=e.target.value.trim();if(v[0]!=='#')v='#'+v;if(hex(v))onchange(v);else toast('Use um código como #F5BFD6')}});
@@ -1451,6 +1460,7 @@ const EXT={};
 const Home={
  layout(){return Store.data.prefs.home?.widgets||DEFAULT_LAYOUT},
  save(list){Store.put('prefs','home',{widgets:list.map(x=>({...x}))})},
+ shuffle(){const l=shuffleList(this.layout()).map(w=>({...w,dx:0,dy:0}));this.save(l);toast('Widgets sorteados! Toque em Organizar de novo para outro sorteio.')},
  config(id,patch){if(EXT[id])return EXT[id](patch);this.save(this.layout().map(w=>w.id===id?{...w,...patch}:w))},
  move(id,dir){const l=[...this.layout()],i=l.findIndex(w=>w.id===id),j=i+dir;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];this.save(l)},
  remove(id){this.save(this.layout().filter(w=>w.id!==id));toast('Widget retirado. Seus registros continuam salvos.')},
@@ -1497,10 +1507,10 @@ const Home={
  },
  drag(el){const id=el.dataset.id,handle=el.querySelector('.handle');freeMove(el,handle,q=>this.config(id,q));handle.addEventListener('dblclick',()=>this.config(id,{dx:0,dy:0}))},
  tiles(){
-  const colors=['#B5E5D3','#9ADBD8','#F5BFD6','#CDBDEB','#FFF9F0'];
+  const colors=['var(--mint)','var(--tiffany)','var(--pink)','var(--lilac)','var(--bg)'];/* capa acompanha as cores do tema */
   const shapes=["<circle cx='20' cy='20' r='12'/>","<path d='M20 5l4 11 11 4-11 4-4 11-4-11-11-4 11-4z'/>","<path d='M7 29a13 13 0 0 1 26 0h-6a7 7 0 0 0-14 0z'/>","<path d='M20 33C5 23 9 10 15 10q4 0 5 4 1-4 5-4c6 0 10 13-5 23z'/>","<g><circle cx='20' cy='11' r='7'/><circle cx='29' cy='20' r='7'/><circle cx='20' cy='29' r='7'/><circle cx='11' cy='20' r='7'/></g>"];
   const box=h('div',{class:'tiles','aria-hidden':'true'});
-  box.innerHTML=Array.from({length:40},(_,i)=>{const bg=colors[(i*2+Math.floor(i/5))%5],fg=bg==='#FFF9F0'?'#F08AB4':'#FFF9F0';return `<svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><path fill="${bg}" d="M0 0h40v40H0z"/><g fill="${fg}">${shapes[(i*3)%5]}</g></svg>`}).join('');
+  box.innerHTML=Array.from({length:40},(_,i)=>{const bg=colors[(i*2+Math.floor(i/5))%5],fg=bg==='var(--bg)'?'color-mix(in srgb,var(--accent) 80%,var(--ink))':'var(--bg)';return `<svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><path style="fill:${bg}" d="M0 0h40v40H0z"/><g style="fill:${fg}">${shapes[(i*3)%5]}</g></svg>`}).join('');
   return box;
  },
  coverForm(){
@@ -1514,7 +1524,7 @@ const Home={
   return [
    h('header',{class:'hero'},cover,h('div',{class:'hello'},h('div',{},h('h1',{},hi+(p.name?', '+p.name:'')),h('p',{class:'muted'},new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))),
     h('div',{class:'row'},!p.name&&btn('Colocar meu nome',()=>App.go('profile'),'ghost small'),btn(editing?'Concluir edição':'Editar página',()=>{editing=!editing;App.render()},'small')))),
-   editing&&h('div',{class:'notice row'},h('span',{class:'grow'},'Arraste por ✥ para soltar em qualquer lugar (toque duplo volta ao lugar). As setas trocam a ordem. 🎨 muda cores, fonte e estampa.'),btn('+ Widget',()=>this.gallery(),'small'),btn('+ Fita ou adesivo',()=>decoDialog('home'),'small'),btn('Restaurar padrão',()=>confirmBox('Restaurar o layout?','A posição e o visual dos widgets voltam ao padrão. Fotos e post-its adicionados saem da Home. Tarefas, compromissos, notas e hábitos continuam salvos.','Restaurar',()=>Store.remove('prefs','home')),'ghost small')),
+   editing&&h('div',{class:'notice row'},h('span',{class:'grow'},'Arraste por ✥ para soltar em qualquer lugar (toque duplo volta ao lugar). As setas trocam a ordem. 🎨 muda cores, fonte e estampa.'),btn('+ Widget',()=>this.gallery(),'small'),btn('🎲 Organizar',()=>this.shuffle(),'small'),btn('+ Fita ou adesivo',()=>decoDialog('home'),'small'),btn('Restaurar padrão',()=>confirmBox('Restaurar o layout?','A posição e o visual dos widgets voltam ao padrão. Fotos e post-its adicionados saem da Home. Tarefas, compromissos, notas e hábitos continuam salvos.','Restaurar',()=>Store.remove('prefs','home')),'ghost small')),
    h('div',{class:'grid'},this.layout().map(w=>this.card(w)))
   ];
  }
@@ -1547,6 +1557,8 @@ const Pages={
   return [title('Aparência','Mude o app de acordo com o seu mood.'),h('div',{class:'panels'},
    panel('Estilo do app',h('p',{class:'muted'},'Escolha o jeitinho geral do app. Clean e Monoespaçado também trocam fontes (e o Clean, as cores). Dica: salve sua cartela atual em "Minhas cartelas" antes de trocar.'),
     h('div',{class:'stylepick'},STYLES.map(([id,name,desc,patch])=>{const on=(a.style||(a.minimal?'minimal':''))===id;return h('button',{type:'button',class:'stylecard'+(on?' on':''),'aria-pressed':on,onclick:()=>{set({...patch,style:id,minimal:false});toast('Estilo '+name+' aplicado')}},h('b',{},name),h('small',{},desc))}))),
+   panel('Bordas do app',h('p',{class:'muted'},'Deixe os cantos de quadros, botões e campos redondinhos ou quadrados.'),
+    h('div',{class:'stylepick'},[['','Redondinhas','Cantos arredondados, bem fofo.'],['square','Quadradas','Cantos retinhos, mais sério.']].map(([id,name,desc])=>{const on=(a.corners||'')===id;return h('button',{type:'button',class:'stylecard'+(on?' on':''),'aria-pressed':on,onclick:()=>set({corners:id})},h('b',{},name),h('small',{},desc))}))),
    panel('Transparência das cores',h('p',{class:'muted'},'100% é a cor cheia; quanto menor, mais transparente (deixa o fundo da página aparecer).'),
     ...[['cardAlpha','Cartões e painéis'],['sideAlpha','Menu lateral'],['toneAlpha','Botões rápidos e cartões coloridos'],['accentAlpha','Botões e destaques']].map(([k,label])=>field(label+' — '+(a[k]??100)+'%',h('input',{type:'range',min:10,max:100,step:5,value:a[k]??100,'aria-label':'Transparência: '+label,onchange:e=>set({[k]:Number(e.target.value)})}))),
     btn('Voltar tudo para 100%',()=>set({cardAlpha:100,sideAlpha:100,toneAlpha:100,accentAlpha:100}),'ghost')),
@@ -1850,6 +1862,7 @@ function editBar(id,label,key,tabs){
  const bar=[h('div',{class:'row'},btn(on?'Concluir edição':'Editar página',()=>{MEDIT[id]=!on;App.render()},'small'))];
  if(on){const ex='extra-'+key;
   bar.push(h('div',{class:'notice row'},h('span',{class:'grow'},'Arraste por ✥ para soltar em qualquer lugar (toque duplo volta ao lugar). As setas trocam a ordem. 🎨 muda cores, fonte e estampa; ✕ esconde o quadro.'),
+   btn('🎲 Organizar',()=>{Layout.shuffle(OVLKEY||key);if(Store.get('pages',ex)?.blocks?.length)pageShuffle(ex);toast('Quadros sorteados! Toque em Organizar de novo para outro sorteio.')},'small'),
    btn('+ Fita ou adesivo',()=>decoDialog(OVLKEY||key),'small'),
    btn('+ Bloco',()=>{ensureExtra(ex);blockMenu(ex,(Store.get('pages',ex).blocks||[]).slice(-1)[0]?.id||'')},'small'),
    btn('+ Da Biblioteca',()=>{ensureExtra(ex);LibCtx.dest={pid:ex,after:(Store.get('pages',ex).blocks||[]).slice(-1)[0]?.id||''};LibCtx.view='all';LibCtx.type='';App.go('library')},'small'),
@@ -2605,7 +2618,7 @@ function pageBody(pid){
  setTimeout(()=>document.querySelectorAll('.blist textarea').forEach(grow),0);
  return [h('div',{class:'pagetools'},ico('↶','Desfazer',()=>timeTravel(pid,PagesUI.past,PagesUI.future)),ico('↷','Refazer',()=>timeTravel(pid,PagesUI.future,PagesUI.past)),formatBar()),
   h('div',{class:'blocks-list'},blocks.map(b=>blockRow(pid,b))),
-  h('div',{class:'row'},btn('+ Bloco',()=>blockMenu(pid,blocks[blocks.length-1]?.id),'small'),!blocks.length?h('span',{class:'muted'},'Página em branco.'):null)];
+  h('div',{class:'row'},btn('+ Bloco',()=>blockMenu(pid,blocks[blocks.length-1]?.id),'small'),blocks.length>1?btn('🎲 Organizar',()=>pageShuffle(pid),'small'):null,!blocks.length?h('span',{class:'muted'},'Página em branco.'):null)];
 }
 function pageSettings(pid){
  const p=pageOf(pid),banned=new Set([pid,...descendants(pid)]),patch=x=>savePage(pid,x);
@@ -2822,6 +2835,7 @@ function freeBar(pid,blocks){
   ...EXTRA_QUICK.map(([t,label])=>btn('+ '+label,go(()=>{ensureExtra(pid);insertBlock(pid,t,last())}),'ghost small')),
   btn('Mais elementos',go(()=>{ensureExtra(pid);blockMenu(pid,last())}),'small'),
   btn('Biblioteca',go(()=>{ensureExtra(pid);LibCtx.dest={pid,after:last()};LibCtx.view='all';LibCtx.type='';App.go('library')}),'ghost small'),
+  blocks.length>1?btn('🎲 Organizar',go(()=>pageShuffle(pid)),'small'):null,
   blocks.length?btn('Salvar como modelo',go(()=>saveMine(blocks,'Minha composição')),'ghost small'):null));
  return wrap;
 }
@@ -2850,6 +2864,22 @@ function cvExact(pid,b){
    num('Da caixa da direita',()=>cur().right?cur().right.g:'',v=>{const o=cur();if(!o.right)return;mv({x:cvR(Math.max(0,(card.offsetLeft+o.right.g-v)/W()))})},'sem caixa ao lado')),
   field('Encaixe ao arrastar',select(String(cvSnap()),[['1','1 px (livre)'],['4','4 px'],['8','8 px (padrão)'],['16','16 px'],['24','24 px']],e=>Store.setPref('cvsnap',{v:+e.target.value}))),
   h('small',{class:'muted'},'Ao arrastar uma caixa, aparecem os pixels de distância até as vizinhas.'));
+}
+
+/* Organizar: sorteia a ordem/posição dos quadros de uma página (área livre, página livre ou página em colunas) */
+function pageShuffle(pid){
+ const pg=Store.get('pages',pid);if(!pg||!(pg.blocks||[]).length)return;
+ change(pid,a=>{
+  const order=shuffleList(a);
+  if(pg.free||order.some(b=>b.pos)){
+   let x=0,y=0,rowH=0;
+   order.forEach((b,i)=>{const q=cvPos(b),w=Math.min(1,q.w),card=document.querySelector('.cv-card[data-block="'+b.id+'"]'),hh=q.h||(card&&card.offsetHeight)||160;
+    if(x>0&&x+w>1.001){x=0;y+=rowH+CV_GAP;rowH=0}
+    b.pos={...q,w,x:cvR(x),y,z:i+1};x+=w+.02;rowH=Math.max(rowH,hh)});
+  }
+  a.splice(0,a.length,...order);
+ });
+ toast('Quadros sorteados! Toque em Organizar de novo para outro sorteio.');
 }
 
 /* Biblioteca parte 2: widgets novos. Cada um guarda seus dados no próprio bloco (cfg) e funciona em qualquer página e no Início. */
@@ -3431,6 +3461,8 @@ function freeMove(el,handle,commit){
  });
 }
 /* trinquinho de redimensionar (canto inferior direito) para quadros, widgets e blocos */
+/* sorteio (Fisher-Yates) usado pelo botão Organizar */
+function shuffleList(a){const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r}
 function sizeGrip(el,o){
  const g=h('span',{class:'sz-grip',title:'Arraste para mudar o tamanho. Toque duas vezes para voltar ao automático.','aria-hidden':'true'});
  g.addEventListener('pointerdown',e=>{
@@ -3449,6 +3481,7 @@ const Layout={
  get(key){return Store.pref('lay-'+key,{u:{},order:[]})},
  put(key,v){Store.put('prefs','lay-'+key,v)},
  set(key,id,patch){const c=this.get(key);this.put(key,{...c,u:{...c.u,[id]:{...(c.u[id]||{}),...patch}}})},
+ shuffle(key){const scope=document.querySelector('.ovlhost');if(!scope)return;const cfg=this.get(key),ids=shuffleList(this.units(scope).map(e=>e.dataset.lid)),u={};Object.keys(cfg.u||{}).forEach(k=>{u[k]={...cfg.u[k],dx:0,dy:0}});this.put(key,{...cfg,order:ids,u});App.render()},
  units(scope){
   const all=[...scope.querySelectorAll('.panels > section, .modbody > section, .modbody > .stats, .ovlhost > section.panel, .ovlhost > .stats, .ovlhost > .col > section.panel, .ovlhost > .col > .panels > section, .calside > section, .modbody > .col > section, .modbody > .col > .stats')].filter(e=>!e.closest('.extras,.pblock'));
   const list=all.filter(e=>!all.some(o=>o!==e&&o.contains(e))),seen={};
@@ -4009,7 +4042,7 @@ async function start(){
  App.status=Store.mode==='cloud'?'Salvo e sincronizado':'Salvamento local';
  try{await Sync.load();Sync.start()}catch(e){}
  applyIcon();
- document.getElementById('boot').remove();try{purgeBin()}catch(e){}try{if(!Store.data.prefs.seed31&&!(()=>{try{return localStorage.getItem('studio1')}catch(e){return null}})()){const l=Home.layout();if(!l.some(w=>w.type==='challenge'))Home.save([...l.filter(w=>w.type!=='x')].concat([{id:'challenge',type:'challenge',size:'xl'}]));Store.put('prefs','seed31',{done:true})}}catch(e){}App.render();lockScreen();
+ document.getElementById('boot').remove();try{purgeBin()}catch(e){}try{if(!Store.data.prefs.seed45&&!(()=>{try{return localStorage.getItem('studio1')}catch(e){return null}})()){const l=Home.layout();if(l.some(w=>w.dy))Home.save(l.map(w=>w.dy?{...w,dy:0}:w));Store.put('prefs','seed45',{done:true})}}catch(e){}try{if(!Store.data.prefs.seed31&&!(()=>{try{return localStorage.getItem('studio1')}catch(e){return null}})()){const l=Home.layout();if(!l.some(w=>w.type==='challenge'))Home.save([...l.filter(w=>w.type!=='x')].concat([{id:'challenge',type:'challenge',size:'xl'}]));Store.put('prefs','seed31',{done:true})}}catch(e){}App.render();lockScreen();
  setInterval(tick,1000);
  setInterval(()=>Pomo.check(),500);
  document.addEventListener('focusout',()=>setTimeout(()=>{if(App.pending)App.render()},120));
