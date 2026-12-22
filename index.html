@@ -89,7 +89,7 @@ main{flex:1;min-width:0;padding-block:14px 70px;padding-left:max(16px,env(safe-a
 @media (max-width:820px){.w,.w[data-size=s]{grid-column:span 6}.w[data-size=m]{grid-column:span 6}.w[data-size=l]{grid-column:span 12}.w[data-size=xl]{grid-column:span 12}}
 @media (max-width:640px){.w,.w[data-size]{grid-column:span 12}}
 .w.framed{border:0;padding:11px;background:var(--frame) 0 0/var(--framesize)}
-.w.framed>.in{height:100%;background:color-mix(in srgb,var(--wbg,var(--card)) var(--walpha,100%),transparent);border-radius:calc(var(--wr,22px) - 8px)}
+.w.framed{display:flex;flex-direction:column}.w.framed>.in{flex:1 0 auto;min-width:0;background:color-mix(in srgb,var(--wbg,var(--card)) var(--walpha,100%),transparent);border-radius:calc(var(--wr,22px) - 8px)}
 .w>.in{padding:15px 16px 17px;display:flex;flex-direction:column;gap:10px}
 .whead{display:flex;align-items:center;gap:6px}
 .whead h2{font-size:1.13em;flex:1;min-width:0;font-family:var(--wfont,var(--f-title))}
@@ -602,6 +602,12 @@ body.st-clean .editing .w{outline:1.5px dashed color-mix(in srgb,var(--ink) 40%,
 body.sq .w,body.sq .panel,body.sq .hero,body.sq .stat,body.sq .tripcard,body.sq .libcard,body.sq .kcard,body.sq .cv-card,body.sq .ymonth,body.sq .month,body.sq .timewrap,body.sq .sheet,body.sq .sheetpage,body.sq .notice,body.sq .stylecard,body.sq .collcard,body.sq .selbar,body.sq .tools,body.sq .evchip,body.sq .block,body.sq .editor,body.sq .wkday,body.sq .quick,body.sq .btn,body.sq .chip,body.sq button.chip,body.sq input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),body.sq select,body.sq textarea,body.sq #side a,body.sq #side button,body.sq .w.framed>.in,body.sq .pblock,body.sq .toast{border-radius:4px!important}
 body.sq .w.framed{padding:11px}
 body.sq .cover{border-radius:0}
+
+/* Lote 48: edição mais fluida no iPad */
+.editing .w .tools,.editing .w .handle,.ledit>.tools,.ledit .handle,.sz-grip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.sz-grip{touch-action:none}
+.w.dragging,.lunit.dragging,.cv-card.dragging{will-change:transform;transition:none!important}
+.w,.lunit{transition:none}
 </style>
 <div id="app"></div>
 <div id="boot" role="status"><div class="logo">STUDIO1</div><div class="orbit" aria-hidden="true"></div><p class="muted" id="bootnote">Carregando seu espaço…</p></div>
@@ -1461,7 +1467,14 @@ const Home={
  layout(){return Store.data.prefs.home?.widgets||DEFAULT_LAYOUT},
  save(list){Store.put('prefs','home',{widgets:list.map(x=>({...x}))})},
  shuffle(){const l=shuffleList(this.layout()).map(w=>({...w,dx:0,dy:0}));this.save(l);toast('Widgets sorteados! Toque em Organizar de novo para outro sorteio.')},
- config(id,patch){if(EXT[id])return EXT[id](patch);this.save(this.layout().map(w=>w.id===id?{...w,...patch}:w))},
+ config(id,patch){if(EXT[id])return EXT[id](patch);
+  const l=this.layout().map(w=>w.id===id?{...w,...patch}:w),old=editing&&document.querySelector('.w[data-id="'+id+'"]');
+  /* edição fluida: só o widget mexido é refeito (sem redesenhar a página inteira nem perder a rolagem) */
+  if(old&&Object.keys(patch).every(k=>['size','h','dx','dy','z','bg','ink','font','frame','radius','alpha'].includes(k))){
+   App.quiet(()=>this.save(l))
+   const neu=this.card(l.find(w=>w.id===id));if(neu){old.replaceWith(neu);return}
+  }
+  this.save(l)},
  move(id,dir){const l=[...this.layout()],i=l.findIndex(w=>w.id===id),j=i+dir;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];this.save(l)},
  remove(id){this.save(this.layout().filter(w=>w.id!==id));toast('Widget retirado. Seus registros continuam salvos.')},
  add(type){const id=W[type].multi?type+'-'+uid():type;this.save([...this.layout(),{id,type,size:W[type].size,...(type==='sticky'?{bg:'#FFF0A8',ink:'#46304F'}:{})}]);closeModal()},
@@ -3448,14 +3461,15 @@ function freeMove(el,handle,commit){
  handle.addEventListener('pointerdown',ev=>{
   if(ev.button>0)return;ev.preventDefault();handle.setPointerCapture(ev.pointerId);App.dragging=true;el.classList.add('dragging');
   const par=el.parentElement,W=par.clientWidth||1,sx=ev.clientX,sy=ev.clientY,m=/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(el.style.transform||''),x0=m?+m[1]:0,y0=m?+m[2]:0,sn=typeof cvSnap==='function'?cvSnap():8;
-  let x=x0,y=y0,raf=0;const tip=h('span',{class:'cv-gap'},'');document.body.append(tip);
+  let x=x0,y=y0,raf=0,moved=false;const tip=h('span',{class:'cv-gap'},'');document.body.append(tip);
   const layer=h('div',{class:'gd-layer'});layer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:98';document.body.append(layer);
   const r0=el.getBoundingClientRect(),base={l:r0.left-x0,t:r0.top-y0,w:r0.width,h:r0.height},pr=par.getBoundingClientRect();
   const others=[...document.querySelectorAll('.lunit,.w,.cv-card')].filter(o=>o!==el&&!el.contains(o)&&o.offsetParent!==null).map(o=>{const q=o.getBoundingClientRect();return {l:q.left,t:q.top,w:q.width,h:q.height}});
   const bounds={l:pr.left,t:Math.max(0,pr.top),w:pr.width,h:pr.height};
   const paint=()=>{raf=0;const gs=guideSnap({l:base.l+x,t:base.t+y,w:base.w,h:base.h},others,bounds);if(!(window.__noGuide)){x+=gs.dx;y+=gs.dy}el.style.transform='translate('+x+'px,'+y+'px)';el.style.position='relative';el.style.zIndex='30';drawGuides(layer,gs,'fixed');const r=el.getBoundingClientRect();tip.textContent=Math.round(x)+' · '+Math.round(y)+' px';tip.style.cssText='position:fixed;left:'+Math.max(4,r.left)+'px;top:'+Math.max(4,r.top-28)+'px;z-index:99'};
-  const mv=e=>{x=Math.round((x0+e.clientX-sx)/sn)*sn;y=Math.round((y0+e.clientY-sy)/sn)*sn;if(e.clientY<90)scrollBy(0,-14);else if(e.clientY>innerHeight-90)scrollBy(0,14);if(!raf)raf=requestAnimationFrame(paint)};
+  const mv=e=>{moved=true;x=Math.round((x0+e.clientX-sx)/sn)*sn;y=Math.round((y0+e.clientY-sy)/sn)*sn;if(e.clientY<90)scrollBy(0,-14);else if(e.clientY>innerHeight-90)scrollBy(0,14);if(!raf)raf=requestAnimationFrame(paint)};
   const up=()=>{cancelAnimationFrame(raf);handle.removeEventListener('pointermove',mv);handle.removeEventListener('pointerup',up);handle.removeEventListener('pointercancel',up);tip.remove();layer.remove();el.classList.remove('dragging');App.dragging=false;
+   if(!moved)return;/* só um toque: não grava nem redesenha (assim o toque duplo funciona) */
    commit({dx:Math.round(x/W*1000)/1000,dy:Math.round(y),z:1})};
   handle.addEventListener('pointermove',mv);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);
  });
@@ -3480,7 +3494,7 @@ function sizeGrip(el,o){
 const Layout={
  get(key){return Store.pref('lay-'+key,{u:{},order:[]})},
  put(key,v){Store.put('prefs','lay-'+key,v)},
- set(key,id,patch){const c=this.get(key);this.put(key,{...c,u:{...c.u,[id]:{...(c.u[id]||{}),...patch}}})},
+ set(key,id,patch,quiet){const c=this.get(key),v={...c,u:{...c.u,[id]:{...(c.u[id]||{}),...patch}}};if(quiet)App.quiet(()=>this.put(key,v));else this.put(key,v)},
  shuffle(key){const scope=document.querySelector('.ovlhost');if(!scope)return;const cfg=this.get(key),ids=shuffleList(this.units(scope).map(e=>e.dataset.lid)),u={};Object.keys(cfg.u||{}).forEach(k=>{u[k]={...cfg.u[k],dx:0,dy:0}});this.put(key,{...cfg,order:ids,u});App.render()},
  units(scope){
   const all=[...scope.querySelectorAll('.panels > section, .modbody > section, .modbody > .stats, .ovlhost > section.panel, .ovlhost > .stats, .ovlhost > .col > section.panel, .ovlhost > .col > .panels > section, .calside > section, .modbody > .col > section, .modbody > .col > .stats')].filter(e=>!e.closest('.extras,.pblock'));
@@ -3510,7 +3524,7 @@ const Layout={
    if(pat){const c=bg?`color-mix(in srgb,${bg} ${a}%,transparent)`:'var(--card)';e.style.border='10px solid transparent';e.style.backgroundImage=`linear-gradient(${c},${c}),${pat[1]}`;e.style.backgroundSize=`auto,${pat[2]}`;e.style.backgroundClip='padding-box,border-box';e.style.backgroundOrigin='padding-box,border-box';e.style.backgroundColor='transparent'}
    if(d.h){e.style.height=d.h+'px';e.style.alignSelf='start';e.style.overflow='auto'}else{e.style.height='';e.style.alignSelf='';e.style.overflow=''}
    if(edit){e.classList.add('ledit');e.prepend(this.tools(key,e,d));
-    sizeGrip(e,{sizes:[['s',.33],['m',.5],['l',.66],['xl',1]],live:x=>this.size(e,x[0]),commit:(sz,hv)=>{const q={};if(sz)q.size=sz;if(hv!==undefined)q.h=hv;if(Object.keys(q).length)this.set(key,id,q)}})}
+    sizeGrip(e,{sizes:[['s',.33],['m',.5],['l',.66],['xl',1]],live:x=>this.size(e,x[0]),commit:(sz,hv)=>{const q={};if(sz)q.size=sz;if(hv!==undefined)q.h=hv;if(Object.keys(q).length)this.set(key,id,q,true)}})}
   });
  },
  size(e,sz){const par=e.parentElement;if(!par)return;
@@ -3527,7 +3541,7 @@ const Layout={
    ico('🎨','Mudar visual',()=>this.style(key,id)),
    d.hidden?btn('Mostrar de volta',()=>this.set(key,id,{hidden:false}),'ghost small'):ico('✕','Esconder quadro',()=>{this.set(key,id,{hidden:true});toast('Quadro escondido. Os registros continuam salvos.')}));
   const sel=t.querySelector('select');if(sel){sel.style.width='auto';sel.setAttribute('aria-label','Largura do quadro (em telas maiores)')}
-  freeMove(e,t.querySelector('.handle'),q=>this.set(key,id,q));t.querySelector('.handle').addEventListener('dblclick',()=>this.set(key,id,{dx:0,dy:0}));
+  freeMove(e,t.querySelector('.handle'),q=>this.set(key,id,q,true));t.querySelector('.handle').addEventListener('dblclick',()=>this.set(key,id,{dx:0,dy:0}));
   return t;
  },
  style(key,id){
@@ -3987,6 +4001,8 @@ function conflictsPanel(){
 const App={
  page:'home',dragging:false,pending:false,status:'',bad:false,closed:{},
  go(id){document.activeElement?.blur?.();if(id!==PagesUI.host?.page)PagesUI.host=null;this.page=id;editing=false;document.querySelector('.shell')?.classList.remove('menu');try{history.replaceState(null,'','#'+(id==='home'?'inicio':'area-'+id))}catch(e){}this.render();scrollTo(0,0)},
+ /* grava sem redesenhar a página (o render agendado por Store.put roda como microtarefa, então soltamos o bloqueio depois dela) */
+ quiet(fn){this.mute=true;try{fn()}finally{queueMicrotask(()=>{this.mute=false})}},
  setStatus(text,bad){this.status=text;this.bad=!!bad;const el=document.getElementById('status');if(el){el.textContent=text;el.classList.toggle('bad',this.bad)}},
  render(){
   if(this.mute)return;
